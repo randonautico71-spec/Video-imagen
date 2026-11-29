@@ -2,7 +2,7 @@
    subtitulos ARRIBA palabra a palabra con la palabra clave enmarcada como una seleccion de texto, etiquetas con linea guia,
    ondas concentricas, tarjetas de datos (y tachado cuando se desmiente; SIN fuente en pantalla: regla del usuario), regla de medida, lupa, chip de fecha,
    particulas, grano y vineta, zoom continuo entre planos y cierre con el letrero de la marca (y, si se pide, el movil «Envialo»). Todo es funcion de t y sin filtros por fotograma.
-     VE.ed.subtitulos(esc, grupos, tg, {clave, y, tam, marca})   (el runner lo usa con subtitulos: {estilo: 'editorial'})
+     VE.ed.subtitulos(esc, grupos, tg, {clave, y, tam, marca, franja})   (franja: true = negro al 50 %, o la opacidad 0–1)   (el runner lo usa con subtitulos: {estilo: 'editorial'})
      VE.ed.dato(esc, {num, etiqueta, x, y, a, tachado, color})
      VE.ed.tarjeta(esc, {x, y, a, columnas: [{num, etiqueta, color}]})
      VE.ed.etiqueta(esc, {x, y, tx, ty, texto, sub, a, color})           punto anclado (x, y) y texto en (tx, ty)
@@ -37,6 +37,9 @@
     fuente(esc, tam, 700); const esp = x.measureText(' ').width, pal = g.palabras.map(p => ({ p, w: x.measureText(p.t).width }));
     const lineas = [[]]; let ancho = 0; for (const q of pal) { if (ancho + q.w > w && lineas[lineas.length - 1].length) { lineas.push([]); ancho = 0; } lineas[lineas.length - 1].push(q); ancho += q.w + esp; }
     if (lineas.length > 2) { const todo = lineas.flat(), m = Math.ceil(todo.length / 2); lineas.length = 0; lineas.push(todo.slice(0, m), todo.slice(m)); }
+    if (o.franja) {   // franja oscura semitransparente de lado a lado, alto fijo para 2 lineas (no salta al cambiar de grupo)
+      const al = o.franja === true ? 0.5 : o.franja, m = tam * esc.k * 0.62 + 14 * esc.k;
+      x.save(); x.fillStyle = `rgba(0,0,0,${al})`; x.fillRect(0, y - m, esc.W, lh + 2 * m); x.restore(); }
     if (o.marca) { x.save(); fuente(esc, 20, 500); x.fillStyle = 'rgba(255,255,255,0.55)'; x.textAlign = 'center'; x.textBaseline = 'middle'; if ('letterSpacing' in x) x.letterSpacing = (6 * esc.k) + 'px'; x.fillText(o.marca, cx, y - 46 * esc.k); x.restore(); }
     x.save(); x.textBaseline = 'middle'; x.textAlign = 'left';
     lineas.forEach((l, li) => {

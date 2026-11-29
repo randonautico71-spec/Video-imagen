@@ -22,6 +22,8 @@ Con eso, cuando pidas una animación, Claude te preguntará primero la familia y
 
 `leon`, `planeta`, `ciudad`, `persona`, `oceano` (ballena jorobada y tiburón blanco en el fondo marino) `delfin` (delfín mular en el mismo fondo marino) y `trafico` (ciudad y autopista con atasco y gráficos de velocidad, de noche o de día con `--dia`; estilos realista (acabado CGI rápido; `--exacto` para CGI por ray marching, muy lento), lowpoly, info, toon, paper, pixel, dither, ascii y wire), modelados con máximo detalle, en cualquiera de los estilos `pixel voxel iso lowpoly wire toon paper galaxy dither ascii info realista clay fieltro`:
 
+**Móvil en la mano (CGI por ray marching, `temas/movil/`)**: móvil de 7,1 × 14,7 cm con marco metálico, cristal y pantalla que muestra clips; mano derecha con falanges, nudillos, pliegues, uñas y pulgar con cinemática inversa cuya yema toca el cristal al deslizar (los dedos se apoyan en el canto, fuera de la pantalla); planos de sofá nocturno con la persona, reloj de pared, cenital con la tira infinita del scroll y botón «Siguiente página», y cara reflejada en el cristal. `node temas/movil/render.cjs <toma|todas> <carpeta>` (reanudable, un fotograma por núcleo, suavizado adaptativo; 36–80 s por fotograma y hilo a 720×1280) y clips papercraft para la pantalla con `node temas/movil/clips.cjs <carpeta>` (13 escenas en `temas/movil/papel.js`: ballena, león, volcán, cohete, cascada, ciudad, gato, surf, aurora, tren, fuegos, colibrí, tormenta).
+
 ```bash
 node kit-animaciones-3d/bin/tema.cjs ciudad toon salida/ciudad.png
 node kit-animaciones-3d/bin/tema.cjs planeta realista salida/planeta.mp4 --seg 8 --w 540 --h 960

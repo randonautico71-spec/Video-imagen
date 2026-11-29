@@ -19,7 +19,8 @@ Se declaran en meta.json y se colocan por palabra (tiempos de voz-importar) o po
   pan        : -1 izquierda ... 1 derecha.
   modo       : variantes de algunos tipos (motor: paso | ralenti | arranque | interior).
 
-Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe, mar, viento, lluvia, sirena, latido, tono_llamada, click.
+Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo choque | seco), mar, viento, lluvia, sirena, latido, tono_llamada, click,
+  roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
 from pathlib import Path
@@ -169,15 +170,41 @@ def pasos(rng, dur=3.0, ritmo=1.9, **_):
     return out
 
 
-def golpe(rng, dur=1.8, **_):
-    """Choque de coches: boom grave + chapa (parciales inarmonicos) + cristales."""
+def golpe(rng, dur=1.8, modo='choque', **_):
+    """Choque de coches: boom grave + chapa (parciales inarmonicos) + cristales.
+    modo 'seco': toque seco y sordo de un dedo que se detiene sobre el cristal de un movil (~0,3 s)."""
     t = _t(dur)
+    if modo == 'seco':
+        cuerpo = np.sin(2 * np.pi * (95 + 70 * np.exp(-t / 0.012)) * t) * np.exp(-t / 0.035)
+        tap = _bp(_ruido(rng, dur), 900, 4500) * np.exp(-t / 0.006)
+        vidrio = sum(np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) * np.exp(-t / 0.02) * a for f, a in ((1850, .12), (3170, .08)))
+        return _norm(cuerpo * 1.0 + tap * 0.55 + vidrio) * _env(len(t), 0.0008, min(dur, 0.25))
     boom = np.sin(2 * np.pi * (45 + 60 * np.exp(-t / 0.05)) * t) * np.exp(-t / 0.25)
     chapa = sum(np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) * np.exp(-t / dt) * a
                 for f, dt, a in ((523, .35, .5), (811, .28, .4), (1297, .2, .35), (1913, .15, .3), (2671, .12, .25)))
     ruido = _bp(_ruido(rng, dur), 300, 8000) * np.exp(-t / 0.18)
     cristal = _hp(_ruido(rng, dur), 5000) * (np.exp(-np.maximum(t - 0.08, 0) / 0.3) * (t > 0.08)) * 0.4
     return _norm(boom * 1.2 + chapa * 0.6 + ruido * 0.8 + cristal)
+
+
+def roce(rng, dur=0.35, veces=None, desliz=0.28, **_):
+    """Roce de la yema del dedo sobre el cristal de un movil al deslizar (scroll).
+    Cada deslizamiento: friccion de piel sobre vidrio (ruido filtrado cuya intensidad y brillo siguen la velocidad del dedo,
+    que sube y baja en campana), un leve chirrido agudo que tiembla y el toque blando al apoyar la yema.
+    veces: lista de segundos (desde el inicio del efecto) en que empieza cada deslizamiento; sin ella, uno al principio."""
+    n = _n(dur); out = np.zeros(n); veces = [0.0] if not veces else [float(v) for v in veces]
+    for k, v0 in enumerate(veces):
+        d = desliz * rng.uniform(.85, 1.15); t = _t(d); u = t / d
+        vel = np.sin(np.pi * np.clip(u, 0, 1)) ** 1.5                       # velocidad del dedo (campana)
+        base = _ruido(rng, d)
+        friccion = _bp(base, 700, 3800) * 0.6 + _bp(base, 3800, 9000) * 0.25 * vel
+        rugo = 1 + 0.35 * _lp(_ruido(rng, d), 60)                           # textura irregular de la piel
+        f0 = 2400 + 900 * vel + rng.uniform(-150, 150)
+        chirrido = np.sin(_fase(f0 + 120 * np.sin(2 * np.pi * 37 * t))) * 0.05 * vel ** 2
+        apoyo = _bp(_ruido(rng, d), 150, 900) * np.exp(-t / 0.012) * 0.35
+        x = (friccion * rugo * vel + chirrido + apoyo) * rng.uniform(.8, 1.0)
+        out += _en(x * np.hanning(len(x)) ** .2, v0, n)
+    return _norm(out)
 
 
 def mar(rng, dur=8.0, **_):
@@ -235,7 +262,8 @@ TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por d
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
-    'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12)}
+    'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12),
+    'roce': (roce, 0.35, -16)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
