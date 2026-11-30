@@ -242,7 +242,7 @@ function camara(q, t, H) {
     case 'p02': eye = [c[0] - 4.6, 2.9, c[2] + mix(6.5, 2.5, u)]; target = [c[0] - .2, 1.9, c[2] - .6]; fov = 50; break;
     case 'p03': eye = [c[0] - 3.5, mix(34, 26, ease(u)), c[2] + mix(30, 24, u)]; target = [c[0] - 2, 0, c[2] - 14]; fov = 56; break;
     case 'p04': eye = [RD.arcen - .4, 3.2, c[2] + mix(16, -4, u)]; target = [RD.carrilA, 1.8, c[2] + mix(4, -14, u)]; fov = 52; break;
-    case 'p05': eye = [c[0] + .32, 1.24, c[2] + .28 - u * .06]; target = [c[0] + CONDUCTOR.x + .02, 1.0, c[2] - .26]; fov = 46; break;
+    case 'p05': eye = [c[0] - 1.45, 1.22, c[2] + .15 - u * .1]; target = [c[0] + CONDUCTOR.x + .05, 1.04, c[2] - .3]; fov = 40; break;
     case 'p06': { const a = mix(-.5, 1.3, u), r = 9.5; eye = [c[0] + Math.sin(a) * r, 3.2, c[2] + Math.cos(a) * r]; target = [c[0], 1.6, c[2]]; fov = 46; break; }
     case 'p07': eye = [c[0] + CONDUCTOR.x + .22 + u * .03, 1.2, c[2] - .8 + u * .05]; target = [c[0] + CONDUCTOR.x, 1.23, c[2] + .32]; fov = 38; break;
     case 'p08': eye = [c[0] + 4.2, 2.6, c[2] + mix(-5.5, -3.5, u)]; target = [c[0], 1.9, c[2] + .2]; fov = 50; break;
@@ -311,7 +311,7 @@ function prepara(t) {
   S.lucesCoche = []; const add = (Hc, sent) => { for (const sx of [-.62, .62]) { S.lucesCoche.push({ p: cocheAMundo(Hc, [sx, .68, -2.38]), col: [2.6, 2.4, 2.0], dir: [-Math.sin(Hc.yaw) * 0 + 0, -.06, -1], tipo: 'faro' }); S.lucesCoche.push({ p: cocheAMundo(Hc, [sx, .76, 2.38]), col: [1.6, .05, .04], tipo: 'piloto' }); } };
   add(H); for (const c of S.trafico) add({ x: c.x, z: c.z, yaw: c.sent === 1 ? 0 : Math.PI }, c.sent);
   { const E = cam.eye, cerca = (p, r) => len(p[0] - E[0], p[2] - E[2]) < r; S.haloL = []; const k0 = Math.round(E[2] / FAROLA_DZ); for (let k = k0 - 6; k <= k0 + 6; k++) for (const sx of [-1, 1]) S.haloL.push([sx * 2.6, 9.3, k * FAROLA_DZ]); S.haloC = S.lucesCoche.filter(l => cerca(l.p, 160)); }
-  return { t, eye: cam.eye, target: cam.target, fov: cam.fov, far: 1400, pasos: 260, plano: { y: 0, ancho: 11.2 }, post: { lluvia: q.tipo === 'inserto' ? .35 : 1, bloom: 1, rayas: 1 } };
+  return { t, eye: cam.eye, target: cam.target, fov: cam.fov, far: 1400, pasos: 260, plano: { y: 0, ancho: 11.2 }, post: { lluvia: q.id === 'p07' ? .35 : q.tipo === 'inserto' ? 0 : 1, bloom: 1, rayas: 1 } };
 }
 function particulas(H) {   // cristales, chispas y gotas desde el punto de impacto
   const u = H.u - H.impacto; if (u < 0) return null; const p0 = cocheAMundo(H, [.95, .75, -2.2]), r = [];
@@ -386,6 +386,7 @@ function material(x, y, z, n) {
     if (ly > .93 && inf.cab < .015 && inf.cab <= inf.cuerpo + .02) { const pilar = (ax > .62 && lz < .12 + (ly - 1.4) * 0 && lz < -.9 + 2.1 * (ly - .95) + .18) || (Math.abs(lz - .55) < .055 && ax > .6) || (ax > .6 && lz > 1.9 - 1.75 * (ly - .95) - .2) || ly > 1.385; if (!pilar && ly < 1.41) return { tipo: 'vidrio', alb: [.01, .012, .015], refl: 1, F0: .045, transp: H ? (S.q.tipo === 'inserto' ? .9 : .55) : .2 };
       if (ly >= 1.41) return { tipo: 'pintura', alb: col, spec: 1.2, rough: 260, refl: .35, coat: 1 }; }
     if (ly < .4 && !inf.rueda) return { tipo: 'mate', alb: [.02, .02, .022], spec: .3, rough: 30 };
+    if (H && S.q.tipo === 'inserto' && ax < .86 && ly < 1.0 && lz > -1.0 && lz < 1.9) return { tipo: 'mate', alb: [.035, .032, .03], spec: .2, rough: 15 };   // panel interior de puerta
     if (lz < -2.2 && ly > .4 && ly < .58 && ax < .56) { const placa = ax < .26 && ly < .5 && ly > .41; if (placa) return matricula(lx, ly, -1);
       return { tipo: 'mate', alb: fr(lx * 18) < .25 || fr(ly * 22) < .25 ? [.12, .12, .13] : [.01, .01, .012], spec: .6, rough: 60 }; }                 // parrilla
     if (lz > 2.24 && ly > .48 && ly < .6 && ax < .26) return matricula(lx, ly, 1);
@@ -394,9 +395,12 @@ function material(x, y, z, n) {
     if (ly > .925 && ly < .95 && ax > .78) return { tipo: 'metal', alb: [.45, .45, .47], spec: 1.4, rough: 220, refl: .6, metal: [.8, .8, .82] };   // moldura cromada
     return { tipo: 'pintura', alb: col, spec: 1.2, rough: 260, refl: .3, coat: 1 }; }
   if (m === 'interior') { const H = S.H, [lx, ly, lz] = mundoACoche(H, x, y, z), inf = {}; sdInterior(lx, ly, lz, S.o, inf);
-    if (inf.m === 'conductor') { if (inf.cabeza <= Math.min(inf.manos, inf.torso) + .002) { const h = sdCabezaCond(lx, ly, lz, S.o, true); if (h.pelo) return { tipo: 'mate', alb: [.03, .02, .014], spec: .4, rough: 40 };
+    if (inf.m === 'conductor') { const dh = sdCabezaCond(lx, ly, lz, S.o);
+      if (dh < .004) { const h = sdCabezaCond(lx, ly, lz, S.o, true); if (h.pelo) return { tipo: 'mate', alb: [.03, .02, .014], spec: .4, rough: 40 };
         const cc = CB.cabezaColor(h.hx, h.hy, h.hz, CB.cabezaSDF(h.hx, h.hy, h.hz, true)[1], vn); return { tipo: 'piel', alb: cc.map(v => Math.pow(cl(v), 2.2) * .85), spec: .3, rough: 30, sss: 1 }; }
-      if (inf.mano < .012) return { tipo: 'piel', alb: [.5, .3, .22], spec: .25, rough: 25, sss: 1 };
+      const C = CONDUCTOR, dm = Math.min(sdEll(lx - (C.x + .165), ly - 1.086, lz + .355, .045, .05, .055), sdEll(lx - (C.x - .165), ly - 1.086, lz + .355, .045, .05, .055));
+      if (dm < .008) return { tipo: 'piel', alb: [.5, .3, .22], spec: .25, rough: 25, sss: 1 };
+      if (Math.abs(lx - C.x) < .2 && ly > 1.08 && ly < 1.14 && lz > .45) return { tipo: 'piel', alb: [.5, .3, .22], spec: .25, rough: 25, sss: 1 };   // cuello
       return { tipo: 'mate', alb: [.03, .045, .07], spec: .15, rough: 10 }; }
     if (inf.m === 'salpicadero') { const pant = lz > -.62 && lz < -.5 && Math.abs(lx - CONDUCTOR.x) < .2 && ly > .9; return { tipo: 'mate', alb: [.02, .02, .022], spec: .3, rough: 20, emit: pant ? [.15, .45, .7] : null }; }
     if (inf.m === 'volante') return { tipo: 'mate', alb: [.02, .02, .02], spec: .5, rough: 40 };
@@ -508,6 +512,10 @@ function shade(sc, x, y, z, nx, ny, nz, dx, dy, dz, T) {
       const g = halo(ox, oy, oz, rx, ry, rz, tr > 0 ? tr : 1e4); REFL = false;
       const tint = mat.metal || [1, 1, 1]; for (let i = 0; i < 3; i++) cr[i] = (rc[i] + g[i]) * kr * tint[i];
       if (mat.tipo !== 'asfalto') { for (let i = 0; i < 3; i++) c[i] += cr[i]; cr = [0, 0, 0]; } } }
+  // inserto de las manos: el bocadillo (con el choque) se refleja en la ventanilla del conductor
+  if (mat.tipo === 'vidrio' && S.q.id === 'p05') { const [lx, ly, lz] = mundoACoche(S.H, x, y, z); if (lx < -.6) { const u = (lz + 1.05) / 1.6, v = (1.42 - ly) / .46;
+      if (u > 0 && u < 1 && v > 0 && v < 1) { const buf = cuadroBoc('b_choque', Math.floor((S.t - 12.7) * 30) % 66), borde = ss(0, .12, Math.min(u, 1 - u, v, 1 - v));
+        if (buf) { const o = ((cl(v * (BH - 1), 0, BH - 1) | 0) * BW + (cl((1 - u) * (BW - 1), 0, BW - 1) | 0)) * 3; for (let i = 0; i < 3; i++) c[i] += LUT[buf[o + i]] * .55 * borde; } } } }
   // vidrio del coche protagonista: se ve el interior
   if (mat.tipo === 'vidrio' && mat.transp) { const ox = x + dx * .03, oy = y + dy * .03, oz = z + dz * .03; NOVIDRIO = true; const tr = marchar(ox, oy, oz, dx, dy, dz, 4, 60); let ic = [0, 0, 0];
     if (tr > 0) { const px = ox + dx * tr, py = oy + dy * tr, pz = oz + dz * tr, n2 = normal(px, py, pz, .002), m2 = material(px, py, pz, n2); if (m2.tipo !== 'vidrio') ic = iluminar(px, py, pz, n2, v, m2, true); }
