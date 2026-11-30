@@ -182,7 +182,7 @@ function sdBocadillo(x, y, z, B) {
   const qx = x - B.c[0], qy = y - B.c[1], qz = z - B.c[2]; const b = len(qx, qy, qz) - B.s * 1.3 - 1.6; if (b > .3) return b;
   const K = S.base;   // la nube mira siempre a la cámara
   let d = nubeForma(qx * K.r[0] + qy * K.r[1] + qz * K.r[2], qx * K.u[0] + qy * K.u[1] + qz * K.u[2], qx * K.f[0] + qy * K.f[1] + qz * K.f[2], B);
-  for (let i = 0; i < 3; i++) { const p = B.puntos[i]; d = Math.min(d, len(x - p[0], y - p[1], z - p[2]) - p[3]); }
+  for (const p of B.puntos) d = Math.min(d, len(x - p[0], y - p[1], z - p[2]) - p[3]);
   return d;
 }
 
