@@ -249,9 +249,9 @@ function camara(q, t, H) {
     case 'p09': eye = [c[0] + .1 - u * .05, 1.22, c[2] - .2]; target = [c[0] + .01, 1.19, c[2] - .54]; fov = 40; break;
     case 'p10': eye = [c[0] - 4.4, 3.4, c[2] + mix(5, 1, u)]; target = [c[0] - .2, 2.3, c[2] - .8]; fov = 50; break;
     case 'p11': eye = [c[0] - .2 + u * .25, .95, c[2] - 2.6 - mix(.4, 1.6, u)]; target = [c[0] + .3, .95, c[2] - 11]; fov = 38; break;
-    case 'p12': eye = [c[0] - 4.6, 3.2, c[2] + mix(7, 4, u)]; target = [c[0], mix(2.6, 4.2, u), c[2] - .5]; fov = 52; break;
-    case 'p13': eye = [c[0] + 4.2, 3.0, c[2] + mix(3, 6.5, u)]; target = [c[0], mix(2.6, 4.2, u), c[2] - .5]; fov = 52; break;
-    case 'p14': eye = [c[0] - 3.4, 2.4, c[2] + 10]; target = [c[0], mix(2.2, 4.6, u), c[2] - 3]; fov = 52; break;
+    case 'p12': { const k = subida(q, t); eye = [c[0] - 4.6, 3.2, c[2] + mix(7, 4, u)]; target = [c[0] - .1 * k, 2.4 + 1.2 * k, c[2] - .5 - 7 * k]; fov = 52; break; }
+    case 'p13': { const k = subida(q, t); eye = [c[0] + 4.2, 3.0, c[2] + mix(3, 6.5, u)]; target = [c[0] + .1 * k, 2.4 + 1.2 * k, c[2] - .5 - 7 * k]; fov = 52; break; }
+    case 'p14': { const k = subida(q, t); eye = [c[0] - 3.4, 2.4, c[2] + 10]; target = [c[0], 2.2 + 1.4 * k, c[2] - 3 - 8 * k]; fov = 52; break; }
     case 'p15': eye = [c[0] - 1, mix(4, 14, ease(u)), c[2] + mix(10, 16, u)]; target = [c[0], .8, c[2] - 12]; fov = 50; break;
     case 'p16': eye = [c[0] - 1.2, 2.2, Z0 - V * q.t0 + 6]; target = [c[0], 1.0, c[2] - 10]; fov = 44; break;
     case 'b_oso': eye = [c[0] + 3, 1.6, c[2] - 6]; target = [c[0] + 2, 1.2, c[2] - 26]; fov = 44; break;
@@ -262,6 +262,8 @@ function camara(q, t, H) {
 }
 
 // ------------------------------------------------------------------ bocadillo del plano: qué muestra y dónde está
+// el bocadillo se suelta del coche y se aleja flotando por delante (más pequeño con la distancia); la cámara lo sigue
+const subida = (q, t) => ease(ss(q.t0 + .9, q.t1 + .6, t));
 function bocadillos(q, t, H) {
   const r = []; if (q.bocadillo) return r;
   const yaw = H.yaw, cab = cocheAMundo(H, CONDUCTOR.cabeza);
@@ -279,9 +281,9 @@ function bocadillos(q, t, H) {
       const B = mk(base, enc, 1, 'b_choque', 33); B.c = vadd(B.c, [Math.sin(t * 37) * tiem, Math.sin(t * 29) * tiem, 0]); r.push(B); break; }
     case 'p10': r.push(mk(base, 1, 1, 'b_oso', Math.floor((t - 26.2) * 30))); break;
     case 'p11': break;
-    case 'p12': { r.push(mk(base, 1, 1, 'b_funeral', Math.floor((t - 34) * 30))); const sub = ease(ss(35.2, 38, t)); r[0].c = vadd(r[0].c, [-.5 * sub, 4.5 * sub, 2 * sub]); r[0].a = 1 - ss(37.2, 38, t); break; }
-    case 'p13': { r.push(mk(base, 1, 1, 'b_oficina', Math.floor((t - 38) * 30))); const sub = ease(ss(39.2, 42, t)); r[0].c = vadd(r[0].c, [.5 * sub, 4.5 * sub, 2 * sub]); r[0].a = 1 - ss(41.2, 42, t); break; }
-    case 'p14': { r.push(mk(base, 1, 1, 'b_choque', 30)); const sub = ease(ss(42.4, 44.5, t)); r[0].c = vadd(r[0].c, [0, 6 * sub, 3 * sub]); r[0].a = 1 - ss(43.8, 44.5, t); break; }
+    case 'p12': { r.push(mk(base, 1, 1, 'b_funeral', Math.floor((t - 34) * 30))); const sub = subida(q, t); r[0].c = vadd(r[0].c, [-.3 * sub, 1.8 * sub, -9 * sub]); r[0].puntos = r[0].puntos.map(p => [p[0], p[1], p[2], p[3] * (1 - ss(0, .35, sub))]).filter(p => p[3] > .005); r[0].a = 1 - ss(q.t1 + .3, q.t1 + .8, t); break; }
+    case 'p13': { r.push(mk(base, 1, 1, 'b_oficina', Math.floor((t - 38) * 30))); const sub = subida(q, t); r[0].c = vadd(r[0].c, [.3 * sub, 1.8 * sub, -9 * sub]); r[0].puntos = r[0].puntos.map(p => [p[0], p[1], p[2], p[3] * (1 - ss(0, .35, sub))]).filter(p => p[3] > .005); r[0].a = 1 - ss(q.t1 + .3, q.t1 + .8, t); break; }
+    case 'p14': { r.push(mk(base, 1, 1, 'b_choque', 30)); const sub = subida(q, t); r[0].c = vadd(r[0].c, [0, 2.2 * sub, -11 * sub]); r[0].puntos = r[0].puntos.map(p => [p[0], p[1], p[2], p[3] * (1 - ss(0, .35, sub))]).filter(p => p[3] > .005); r[0].a = 1 - ss(q.t1 + .3, q.t1 + .8, t); break; }
   }
   return r;
 }
