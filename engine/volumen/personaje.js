@@ -1,11 +1,12 @@
 /* PERSONAJES VESTIDOS (VE.vol) sobre V.modelos.persona: ropa con grosor que sigue al cuerpo, pelo largo con mechones e
    inercia, dedos articulados y objetos en la mano.
-     V.modelos.personaje({ quien: 'ella'|'el', pose, pos, rot, t, cara, manos: { d, i }, movil: 'd'|'i'|null, pantalla, vel })
+     V.modelos.personaje({ quien: 'ella'|'el', pose, pos, rot, t, cara, manos: { d, i }, movil: 'd'|'i'|null, pantalla, vel, registro })
        quien:  'ella' = abrigo largo burdeos con faldón, cuello alto y pelo largo castaño en mechones;
                'el'   = camiseta blanca con chaqueta vaquera abierta (solapas) y pelo corto despeinado.
        manos:  por mano 'abierta' | 'tendida' (palma arriba) | 'puno' | 'agarre' (sujeta el móvil) | número 0..1 (cierre)
        movil:  mano que lo sujeta; pantalla: color/brillo de la pantalla ({color, brillo})
        vel:    velocidad de giro del cuerpo (rad/s) para el retardo del pelo y del faldón (movimiento secundario)
+       registro: objeto que se rellena con puntos del mundo { mano_d, mano_i, muneca_d, muneca_i, movil, cabeza } (solo giro en Y)
    Convenio del motor: la persona mira a +X y Z es el lado. Todo en metros (mide ~1,72). */
 (function (VE) {
   const V = VE.vol, MA = V.malla, M4 = V.m4, PI = Math.PI;
@@ -81,7 +82,8 @@
     const quien = o.quien || 'ella', col = Object.assign({}, ROPA[quien], o.colores || {}), id = o.id || quien, t = o.t || 0, vel = o.vel || 0;
     const manos = Object.assign({ d: 'abierta', i: 'abierta' }, o.manos || {});
     const cierre = (m) => typeof m === 'number' ? m : m === 'puno' ? 1 : m === 'agarre' ? 0.62 : m === 'tendida' ? 0.15 : 0.12;
-    return V.modelos.persona({ id, manga: 1.05, pose: o.pose, pos: o.pos, rot: o.rot, esc: o.esc, apoyo: 'pies', t, cara: o.cara, colores: col,
+    const reg = o.registro || null, loc = {};
+    const raiz = V.modelos.persona({ id, manga: 1.05, pose: o.pose, pos: o.pos, rot: o.rot, esc: o.esc, apoyo: 'pies', t, cara: o.cara, colores: col,
       extras: (B, G) => { const h = [];
         h.push(...(quien === 'ella' ? peloLargo(B.cuello, G, t, vel, id, col.pelo) : peloCorto(B.cuello, G, t, id, col.pelo)));
         if (quien === 'ella') h.push(...faldon(B, t, vel, id, col.camiseta));
@@ -94,7 +96,12 @@
         for (const L of ['d', 'i']) h.push(...dedos(B['codo_' + L], G, L, cierre(manos[L]), manos[L] === 'tendida', id, col.piel));
         if (o.movil) { const L = o.movil, W = G['muneca_' + L], dir = G['dir_' + L], p = add(W, dir, 0.1);
           const m = M4.mul(B['codo_' + L], M4.mul(M4.tras(p[0] + 0.02, p[1], p[2]), M4.mul(M4.rotX(L === 'd' ? 0.25 : -0.25), M4.rotY(PI / 2 + (o.giroMovil || 0)))));
-          const pa = o.pantalla || {}; h.push(V.nodo({ m, hijos: [V.modelos.movil({ brillo: pa.brillo == null ? 1 : pa.brillo, color: pa.color || '#bcd4ff' })] })); }
+          const pa = o.pantalla || {}; h.push(V.nodo({ m, hijos: [V.modelos.movil({ brillo: pa.brillo == null ? 1 : pa.brillo, color: pa.color || '#bcd4ff' })] })); loc.movil = M4.ap(m, [0, 0, 0]); }
+        if (reg) { for (const L of ['d', 'i']) { loc['mano_' + L] = M4.ap(B['codo_' + L], add(G['muneca_' + L], G['dir_' + L], 0.08)); loc['muneca_' + L] = M4.ap(B['codo_' + L], G['muneca_' + L]); } loc.cabeza = M4.ap(B.cuello, add(G.cuelloJ, [0, 0.3, 0])); }
         return h; } });
+    // registro: puntos en el mundo (manos, muñecas, móvil, cabeza) para anclar grafismos 2D con V.proyectar
+    if (reg) { const r = (o.rot || [0, 0, 0])[1], c = Math.cos(r), s = Math.sin(r), P = raiz.pos, e = typeof o.esc === 'number' ? o.esc : 1;
+      for (const k in loc) { const [x, y, z] = loc[k].map(v => v * e); reg[k] = [P[0] + c * x + s * z, P[1] + y, P[2] - s * x + c * z]; } }
+    return raiz;
   };
 })(window.VE = window.VE || {});
