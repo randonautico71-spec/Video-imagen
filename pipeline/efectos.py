@@ -20,7 +20,7 @@ Se declaran en meta.json y se colocan por palabra (tiempos de voz-importar) o po
   modo       : variantes de algunos tipos (motor: paso | ralenti | arranque | interior).
 
 Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo choque | seco), mar, viento, lluvia, sirena, latido, tono_llamada, click,
-  roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto).
+  pop (burbuja de papel que estalla, ~0,15 s), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
 from pathlib import Path
@@ -207,6 +207,16 @@ def roce(rng, dur=0.35, veces=None, desliz=0.28, **_):
     return _norm(out)
 
 
+def pop(rng, dur=0.15, **_):
+    """Pop de una burbuja de papel que estalla: chasquido seco de papel (ruido brillante muy corto), un golpe sordo
+    de aire con caida rapida de tono y un leve crujido de papel que se rasga al final. Corto (~0,15 s)."""
+    t = _t(dur)
+    chasquido = _bp(_ruido(rng, dur), 1800, 9000) * np.exp(-t / 0.004)
+    aire = np.sin(_fase(260 * np.exp(-t / 0.018) + 90)) * np.exp(-t / 0.03)
+    papel = _bp(_ruido(rng, dur), 2500, 7000) * (np.abs(_lp(_ruido(rng, dur), 400)) > 0.9) * np.exp(-np.maximum(t - 0.01, 0) / 0.04) * (t > 0.01) * 0.6
+    return _norm(chasquido * 0.9 + aire * 0.7 + papel) * _env(len(t), 0.0005, dur * 0.6)
+
+
 def mar(rng, dur=8.0, **_):
     """Olas: ruido rosa filtrado con oleadas cada ~5-7 s (estereo decorrelado)."""
     t = _t(dur); out = []
@@ -263,7 +273,7 @@ TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por d
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
     'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12),
-    'roce': (roce, 0.35, -16)}
+    'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
