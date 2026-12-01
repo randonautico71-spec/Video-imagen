@@ -31,11 +31,11 @@
   // ================================================================ HORAS DE LUZ
   const nrm = (v) => { const l = Math.hypot(...v); return v.map(x => x / l); };
   const HORAS = {
-    tarde:     { dir: [-0.45, 0.62, -0.62], sol: '#fff1d6', luz: 1.35, cielo: ['#3d7fd0', '#79b4e8', '#d8ecf2'], amb: 0.55, cieloA: '#8fbbe8', suelo: '#b9a477', borde: '#ffe2b8', niebla: '#cfe3ee', reflejo: '#9cc8ec', nube: '#ffffff', nubeSombra: '#9aaecb', halo: 0.55 },
-    mediodia:  { dir: [-0.12, 0.97, -0.2], sol: '#ffffff', luz: 1.6, cielo: ['#2f78d4', '#6fb0ee', '#e6f2f6'], amb: 0.5, cieloA: '#9cc6f2', suelo: '#d8c89c', borde: '#ffffff', niebla: '#e4eef2', reflejo: '#a8d2f4', nube: '#ffffff', nubeSombra: '#a7b8d0', halo: 0.75 },
-    dorada:    { dir: [-0.55, 0.3, -0.78], sol: '#ffc98a', luz: 1.45, cielo: ['#4a78bf', '#9cb9d6', '#f4d2a2'], amb: 0.48, cieloA: '#a7b6d0', suelo: '#a98a5c', borde: '#ffc078', niebla: '#efd3ae', reflejo: '#c8c4c6', nube: '#fff0dc', nubeSombra: '#a38f9a', halo: 0.7 },
-    anochecer: { dir: [-0.62, 0.12, -0.77], sol: '#ff9a5c', luz: 1.05, cielo: ['#24386e', '#6b6f9e', '#f0a070'], amb: 0.5, cieloA: '#6a73a8', suelo: '#5a4048', borde: '#ff9a68', niebla: '#c88f84', reflejo: '#8a86b0', nube: '#ffc6a0', nubeSombra: '#5c5578', halo: 0.85 },
-    puesta:    { dir: [-0.6, 0.06, -0.8], sol: '#ff8a48', luz: 1.1, cielo: ['#1e2c62', '#8a5a8e', '#ff9a52'], amb: 0.46, cieloA: '#6a5a92', suelo: '#4a3040', borde: '#ff8a50', niebla: '#d98a6a', reflejo: '#b07a8c', nube: '#ffb890', nubeSombra: '#57466e', halo: 1.0 }
+    tarde:     { dir: [-0.45, 0.62, 0.62], sol: '#fff1d6', luz: 1.35, cielo: ['#3d7fd0', '#79b4e8', '#d8ecf2'], amb: 0.55, cieloA: '#8fbbe8', suelo: '#b9a477', borde: '#ffe2b8', niebla: '#cfe3ee', reflejo: '#9cc8ec', nube: '#ffffff', nubeSombra: '#9aaecb', halo: 0.55 },
+    mediodia:  { dir: [-0.12, 0.97, 0.2], sol: '#ffffff', luz: 1.6, cielo: ['#2f78d4', '#6fb0ee', '#e6f2f6'], amb: 0.5, cieloA: '#9cc6f2', suelo: '#d8c89c', borde: '#ffffff', niebla: '#e4eef2', reflejo: '#a8d2f4', nube: '#ffffff', nubeSombra: '#a7b8d0', halo: 0.75 },
+    dorada:    { dir: [-0.55, 0.3, 0.78], sol: '#ffc98a', luz: 1.45, cielo: ['#4a78bf', '#9cb9d6', '#f4d2a2'], amb: 0.48, cieloA: '#a7b6d0', suelo: '#a98a5c', borde: '#ffc078', niebla: '#efd3ae', reflejo: '#c8c4c6', nube: '#fff0dc', nubeSombra: '#a38f9a', halo: 0.7 },
+    anochecer: { dir: [-0.62, 0.12, 0.77], sol: '#ff9a5c', luz: 1.05, cielo: ['#24386e', '#6b6f9e', '#f0a070'], amb: 0.5, cieloA: '#6a73a8', suelo: '#5a4048', borde: '#ff9a68', niebla: '#c88f84', reflejo: '#8a86b0', nube: '#ffc6a0', nubeSombra: '#5c5578', halo: 0.85 },
+    puesta:    { dir: [-0.6, 0.06, 0.8], sol: '#ff8a48', luz: 1.1, cielo: ['#1e2c62', '#8a5a8e', '#ff9a52'], amb: 0.46, cieloA: '#6a5a92', suelo: '#4a3040', borde: '#ff8a50', niebla: '#d98a6a', reflejo: '#b07a8c', nube: '#ffb890', nubeSombra: '#57466e', halo: 1.0 }
   };
   I.horas = HORAS;
   I.hora = function (h, o = {}) {
@@ -336,7 +336,7 @@
           m: V.m4.mul(V.m4.tras(x, y, z), V.m4.esc(s, s * (base ? 0.7 : 0.92), s)) }); }
       return MA.fusionar(partes, null); });
   }
-  const CUMULOS = (() => { const r = VE.rng('cumulos'), L = []; for (let k = 0; k < 40; k++) { const a = k < 14 ? -PI / 2 + (r() - 0.5) * 1.0 : r() * TAU, d = 1900 + r() * 2300; L.push({ sem: k % 9, x: Math.cos(a) * d, z: Math.sin(a) * d, y: 230 + r() * 300, s: 170 + r() * 230, rot: r() * TAU }); } return L; })();
+  const CUMULOS = (() => { const r = VE.rng('cumulos'), L = []; for (let k = 0; k < 40; k++) { const a = k < 10 ? -PI / 2 + (r() - 0.5) * 1.0 : (k < 20 ? PI / 2 + (r() - 0.5) * 1.2 : r() * TAU), d = 1900 + r() * 2300; L.push({ sem: k % 9, x: Math.cos(a) * d, z: Math.sin(a) * d, y: 230 + r() * 300, s: 170 + r() * 230, rot: r() * TAU }); } return L; })();
   I.cumulos = function (o = {}) { const t = o.t || 0, H = o.hora || HORAS.tarde, tex = texNube();
     return V.nodo({ hijos: CUMULOS.map((c, i) => V.nodo({ malla: cumuloMalla(c.sem), pos: [c.x + t * 4, c.y, c.z + t * 1.5], rot: [0, c.rot, 0], esc: [c.s, c.s * 0.75, c.s], sinSombra: true,
       mat: { color: H.nube, mapa: tex, emision: 0.55, envolver: 0.9, esp: 0, borde: 0.12, colorBorde: H.sol, sinNiebla: true, desvanecer: 0.7, alfa: 0.995 } })) }); };
@@ -488,6 +488,99 @@
       hijos.push(V.nodo({ malla: MA.tubo(pts, (q) => 0.0045 * (1 - 0.3 * q), 5, { clave: 'cost' + k + sd }), mat: hueso })); }
     hijos.push(V.nodo({ malla: MA.caja(0.008, 0.13, 0.022, 0.004, 2), pos: [0.072, 0.32, 0], rot: [0, 0, -0.12], mat: hueso }));   // esternon
     return V.nodo({ nombre: 'urinario', hijos }); };
+
+  // ================================================================ REFUGIO DE PALMAS (cobertizo a un agua; progreso 0..1 = construccion en time-lapse)
+  /* Dos horcones, cumbrera, varas inclinadas hasta el suelo y capas de hojas de palma superpuestas (de abajo a arriba).
+     Mira hacia +Z (la abertura). Mide ~2,6 m de ancho y 1,7 m de alto. */
+  I.refugio = function (o = {}) {
+    const pr = o.progreso == null ? 1 : o.progreso, t = o.t || 0, hijos = [], mad = texMadera('refugio', '#8a6a48'), mat = { color: '#ffffff', mapa: mad, esp: 0.08, envolver: 0.25 };
+    const fase = (a, b) => E01((pr - a) / (b - a)), E01 = (v) => { v = cl(v); return v * v * (3 - 2 * v); };
+    const A = 2.6, Hh = 1.75, F = 2.2;                    // ancho, alto de la cumbrera, fondo (hasta el suelo de atras)
+    for (const sx of [-1, 1]) { const k = fase(0.0, 0.15); if (k <= 0) continue; const pts = [[sx * A / 2, -0.2, 0.25], [sx * A / 2 + sx * 0.02, -0.2 + (Hh + 0.35) * k, 0.25]];
+      hijos.push(V.nodo({ malla: MA.tubo(pts, 0.055, 8, { dinamica: 'horcon' + sx + (o.id || '') }), mat })); }
+    const kc = fase(0.12, 0.25); if (kc > 0) hijos.push(V.nodo({ malla: MA.tubo([[-A / 2 - 0.2, Hh + 0.3 + (1 - kc) * 1.2, 0.25], [A / 2 + 0.2, Hh + 0.3 + (1 - kc) * 1.2, 0.25]], 0.05, 8, { dinamica: 'cumbrera' + (o.id || '') }), mat }));
+    const nv = 7; for (let i = 0; i < nv; i++) { const k = fase(0.22 + i * 0.03, 0.3 + i * 0.03); if (k <= 0) continue; const x = -A / 2 + A * i / (nv - 1);
+      const p0 = [x, Hh + 0.3, 0.25], p1 = [x, 0, -F], q = [p0[0], p0[1] + (p1[1] - p0[1]) * k, p0[2] + (p1[2] - p0[2]) * k];
+      hijos.push(V.nodo({ malla: MA.tubo([p0, q], 0.03, 6, { dinamica: 'vara' + i + (o.id || '') }), mat })); }
+    // tejado: filas de hojas que caen desde arriba y se posan sobre las varas
+    const filas = 5, porFila = 6, ang = Math.atan2(Hh + 0.3, F + 0.25), L = Math.hypot(Hh + 0.3, F + 0.25);
+    for (let f = 0; f < filas; f++) for (let j = 0; j < porFila; j++) { const id = f * porFila + j, a0 = 0.4 + id / (filas * porFila) * 0.55, k = fase(a0, a0 + 0.06); if (k <= 0) continue;
+      const s = 1 - (f + 0.5) / filas, z = 0.25 - (F + 0.25) * (1 - s), y = (Hh + 0.3) * s, x = -A / 2 + (j + 0.5) / porFila * A + (f % 2 ? 0.2 : 0), cae = (1 - k) * 1.5;
+      hijos.push(V.nodo({ malla: hojaTejado(), pos: [x, y + 0.06 + cae, z + 0.1], rot: [ang - 0.08 + (1 - k) * 0.6, 0.15 * Math.sin(id * 3.3), 0.1 * Math.sin(id * 1.7)], esc: [1, 1, 1], mat: { color: f < 2 ? '#e8e0b8' : '#ffffff', mapa: texHoja(f < 1), corte: 0.45, dobleCara: true, esp: 0.15, envolver: 0.45 } })); }
+    // lecho de hojas dentro
+    if (pr > 0.95) hijos.push(V.nodo({ malla: hojaTejado(), pos: [0, 0.02, -0.6], rot: [-PI / 2 + 0.02, PI / 2, 0], esc: [1.6, 1, 1.4], mat: { color: '#d8c890', mapa: texHoja(true), corte: 0.4, dobleCara: true } }));
+    return V.nodo({ nombre: 'refugio', pos: o.pos, rot: o.rot, esc: o.esc, hijos });
+  };
+  const hojaTejado = () => MA.parametrica(4, 10, (u, v) => { const w = u * 2 - 1, ancho = 0.42 * Math.pow(Math.sin(PI * Math.min(1, v * 1.04 + 0.02)), 0.6); return [w * ancho, -v * 1.25 * Math.cos(0.15 * v) + 0.0, -Math.abs(w) * ancho * 0.25 - 0.08 * v * v]; }, { clave: 'hojatejado', abierta: true });
+
+  // ================================================================ FOGATA (piedras, lenos, llamas aditivas que titilan y humo)
+  I.fogata = function (o = {}) {
+    const t = o.t || 0, k = o.tam || 1, int = o.intensidad == null ? 1 : o.intensidad, hijos = [], r = VE.rng('fogata');
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; hijos.push(I.roca({ semilla: 40 + i, pos: [Math.cos(a) * 0.42 * k, 0.03, Math.sin(a) * 0.42 * k], esc: [0.13 * k, 0.1 * k, 0.12 * k] })); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.3; hijos.push(V.nodo({ malla: MA.tubo([[Math.cos(a) * 0.38 * k, 0.04, Math.sin(a) * 0.38 * k], [Math.cos(a) * 0.02 * k, 0.24 * k, Math.sin(a) * 0.02 * k]], 0.045 * k, 7, { clave: 'leno' + i }), mat: { color: '#5a3e28', esp: 0.05, emision: 0.12 * int, envolver: 0.2 } })); }
+    hijos.push(V.nodo({ malla: MA.esfera(16), pos: [0, 0.05, 0], esc: [0.22 * k, 0.05, 0.22 * k], mat: { color: '#ff5a1a', emision: 1.2 * int, esp: 0, envolver: 1, borde: 0 }, sinSombra: true }));   // brasas
+    if (int > 0.02) for (let i = 0; i < 7; i++) { const ph = i * 1.9, fl = 0.75 + 0.25 * Math.sin(t * (9 + i) + ph) + 0.12 * Math.sin(t * 23 + i), h = (0.45 + 0.35 * ((i * 37) % 7) / 7) * fl * k * int;
+      hijos.push(V.nodo({ malla: MA.torno([[0, 1], [0.12, 0.65], [0.3, 0.25], [0.26, 0.06], [0, 0]], 16, 'llama'), pos: [Math.cos(ph) * 0.07 * k, 0.04, Math.sin(ph) * 0.07 * k], rot: [0.12 * Math.sin(t * 5 + i), ph, 0.12 * Math.sin(t * 4 + i * 2)], esc: [0.32 * k * fl, h, 0.32 * k * fl],
+        mat: { tipo: 'rayosx', color: i < 3 ? '#ffd27a' : '#ff6a20', emision: 0.9, fresnel: 0.8, borde: 0.4, atraviesa: false }, sinSombra: true })); }
+    return V.nodo({ nombre: 'fogata', pos: o.pos, hijos });
+  };
+  /* Humo: bocanadas que suben, se ensanchan y se desvanecen; viento hacia v (x, z). Hilo fino si 'hilo'. */
+  I.humo = function (o = {}) { const t = o.t || 0, P = o.pos || [0, 0, 0], v = o.viento || [0.4, 0.1], n = o.n || 26, hijos = [], hilo = o.hilo ? 0.35 : 1;
+    for (let i = 0; i < n; i++) { const f = ((t * 0.18 + i / n) % 1), y = f * 6 * (o.alto || 1), r = (0.12 + f * 0.9) * hilo, a = (1 - f) * ss(0, 0.08, f) * 0.5 * (o.alfa == null ? 1 : o.alfa);
+      hijos.push(V.nodo({ malla: MA.esfera(14), pos: [P[0] + v[0] * y * y * 0.25 + 0.2 * Math.sin(i * 2.1 + t * 0.6) * f, P[1] + 0.3 + y, P[2] + v[1] * y * y * 0.25 + 0.2 * Math.cos(i * 1.3 + t * 0.5) * f], esc: [r, r * 0.8, r], sinSombra: true,
+        mat: { color: o.color || '#c8c4c0', alfa: a, emision: 0.25, envolver: 1, esp: 0, borde: 0, desvanecer: 0.9 } })); }
+    return V.nodo({ hijos }); };
+
+  // ================================================================ LANZA DE CANA (punta afilada y endurecida al fuego)
+  I.lanza = function (o = {}) { const L = o.largo || 2.3, pts = [[0, 0, -L * 0.35], [0, 0, L * 0.65]], hijos = [];
+    hijos.push(V.nodo({ malla: MA.tubo(pts, 0.017, 8, { clave: 'lanzacana' }), mat: { color: '#c9b47a', esp: 0.35, dureza: 30, envolver: 0.3 } }));
+    for (let i = 1; i < 6; i++) hijos.push(V.nodo({ malla: MA.toro(0.018, 0.004, 12, 5), pos: [0, 0, -L * 0.35 + i * L / 6], rot: [PI / 2, 0, 0], mat: { color: '#9a8450' } }));   // nudos de la cana
+    hijos.push(V.nodo({ malla: MA.cilindro(0.017, 0, 0.22, 10), pos: [0, 0, L * 0.65 + 0.11], rot: [PI / 2, 0, 0], mat: { color: '#3a2a1c', esp: 0.3 } }));
+    return V.nodo({ nombre: 'lanza', pos: o.pos, m: o.m, rot: o.rot, hijos }); };
+  /* Matriz que coloca un objeto a lo largo de 'dir' (eje +Z local) con origen en 'p'. */
+  I.alinear = function (p, dir, arriba = [0, 1, 0]) { const z = nrm(dir), x = nrm([arriba[1] * z[2] - arriba[2] * z[1], arriba[2] * z[0] - arriba[0] * z[2], arriba[0] * z[1] - arriba[1] * z[0]]), y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+    return new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, p[0], p[1], p[2], 1]); };
+
+  // ================================================================ MOSQUITO (Aedes: negro con escamas blancas) y PIEL DE BRAZO en macro
+  const texMosq = () => V.textura('mosquito', 512, 256, (g, W, H) => { const rn = VE.real.ruido2('mosq'); g.fillStyle = '#1a1716'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 9; i++) { const x = i / 9 * W; g.fillStyle = 'rgba(235,235,230,0.9)'; g.fillRect(x, 0, W * 0.018, H); }      // bandas blancas de los segmentos
+    g.fillStyle = 'rgba(240,240,235,0.85)'; for (let k = 0; k < 400; k++) { g.fillRect(rn(k, 3) * W, rn(k, 9) * H, 2, 1); } });
+  const texAla = () => V.textura('alamosq', 256, 128, (g, W, H) => { g.clearRect(0, 0, W, H); const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, 'rgba(200,220,255,0.55)'); gr.addColorStop(0.5, 'rgba(255,210,240,0.45)'); gr.addColorStop(1, 'rgba(210,255,230,0.5)');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(W / 2, H / 2, W / 2 - 2, H / 2 - 8, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(60,50,40,0.8)'; g.lineWidth = 2; g.stroke();
+    for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(4, H / 2); g.quadraticCurveTo(W * 0.5, H * (0.15 + k * 0.14), W - 6, H * (0.3 + k * 0.08)); g.stroke(); } });
+  /* Mosquito de ~1 unidad de largo (escalar con esc). Mira a +Z; posado: patas abiertas apoyadas en y = 0; o.picar 0..1 baja la cabeza y clava la trompa. */
+  I.mosquito = function (o = {}) { const t = o.t || 0, pic = o.picar || 0, vuelo = o.vuelo || 0, hijos = [], mt = { color: '#ffffff', mapa: texMosq(), esp: 0.6, dureza: 60, envolver: 0.3, borde: 0.5 }, negro = { color: '#1c1918', esp: 0.5, dureza: 50, envolver: 0.3, borde: 0.5 };
+    const y0 = 0.42 - 0.08 * pic, cab = -0.35 * pic;
+    hijos.push(V.nodo({ malla: MA.esfera(24), pos: [0, y0, 0.05], esc: [0.1, 0.11, 0.15], mat: mt }));                                  // torax
+    const abd = []; for (let i = 0; i <= 10; i++) { const s = i / 10; abd.push([0, y0 + 0.02 + 0.1 * s + 0.03 * Math.sin(s * PI) - 0.02 * Math.sin(t * 2), -0.08 - 0.8 * s]); }
+    hijos.push(V.nodo({ malla: MA.tubo(abd, (s) => 0.055 * Math.sin(Math.min(1, s * 1.15 + 0.15) * PI) + 0.012 + 0.03 * pic * Math.sin(PI * s), 16, { dinamica: 'abd' + (o.id || '') }), mat: Object.assign({}, mt, { repetir: [1, 1] }) }));
+    const C = [0, y0 + 0.02, 0.2]; hijos.push(V.nodo({ pos: C, rot: [cab, 0, 0], hijos: [
+      V.nodo({ malla: MA.esfera(20), esc: [0.065, 0.065, 0.065], mat: negro }),
+      ...[1, -1].map(sx => V.nodo({ malla: MA.esfera(16), pos: [sx * 0.04, 0.012, 0.02], esc: [0.038, 0.05, 0.045], mat: { color: '#2a1e1a', esp: 1, dureza: 120, envolver: 0.2 } })),   // ojos compuestos
+      V.nodo({ malla: MA.tubo([[0, -0.02, 0.06], [0, -0.1, 0.35], [0, -0.22 - 0.1 * pic, 0.55]], 0.009, 6, { clave: 'trompa' }), mat: negro }),
+      ...[1, -1].map(sx => V.nodo({ malla: MA.tubo([[sx * 0.03, 0.04, 0.07], [sx * 0.12, 0.12, 0.3], [sx * 0.18, 0.18, 0.42]], 0.006, 5, { clave: 'antena' + sx }), mat: negro })) ] }));
+    // patas: tres pares, largas, con anillos blancos (textura de segmentos)
+    for (const sx of [1, -1]) for (let i = 0; i < 3; i++) { const z0 = 0.12 - i * 0.1, dz = [0.45, 0.05, -0.55][i], al = 0.18 + 0.12 * (i === 2 ? 1 : 0), sw = vuelo * 0.2 * Math.sin(t * 3 + i);
+      const pts = [[sx * 0.06, y0 - 0.05, z0], [sx * (0.34 + sw), y0 + al * 0.8, z0 + dz * 0.5], [sx * 0.7, 0.0 + vuelo * 0.3, z0 + dz * 1.3]];
+      hijos.push(V.nodo({ malla: MA.tubo(pts, (s) => 0.008 * (1 - 0.5 * s), 6, { dinamica: 'pata' + sx + i + (o.id || '') }), mat: Object.assign({}, mt, { repetir: [1, 3] }) })); }
+    for (const sx of [1, -1]) { const bat = vuelo ? Math.sin(t * 90) * 0.9 : 0.05;
+      hijos.push(V.nodo({ pos: [sx * 0.08, y0 + 0.12, 0.02], rot: [0.1, sx * 0.15, sx * (0.12 + bat)], hijos: [V.nodo({ malla: MA.plano(1, 1, 1), pos: [sx * 0.18, 0.02, -0.42], rot: [0, sx * 0.18, 0], esc: [0.2, 1, 0.85], sinSombra: true,
+        mat: { color: '#ffffff', mapa: texAla(), alfa: 0.75, dobleCara: true, esp: 1, dureza: 120, envolver: 0.4, borde: 1, colorBorde: '#c8b0ff' } })] })); }
+    return V.nodo({ nombre: 'mosquito', pos: o.pos, rot: o.rot, esc: o.esc, hijos }); };
+  /* Enjambre: mosquitos diminutos alrededor de un centro (vuelo errante determinista). */
+  I.enjambre = function (o = {}) { const t = o.t || 0, c = o.centro || [0, 1.5, 0], n = o.n || 60, R = o.radio || 1.2, hijos = [], cu = MA.esfera(8), ala = MA.plano(1, 1, 1);
+    for (let i = 0; i < n; i++) { const a = i * 2.39996, f = 0.6 + (i % 7) * 0.13, x = c[0] + R * (Math.sin(t * f + a) * 0.8 + 0.3 * Math.sin(t * 2.7 * f + i)), y = c[1] + R * 0.5 * Math.sin(t * 1.3 * f + a * 2) + 0.15 * Math.sin(t * 5 + i), z = c[2] + R * Math.cos(t * f * 0.9 + a);
+      const e = o.esc || 0.006; hijos.push(V.nodo({ pos: [x, y, z], rot: [0, t * f + a, 0], hijos: [V.nodo({ malla: cu, esc: [e, e, e * 3.2], mat: { color: '#141210', esp: 0.2 } }),
+        V.nodo({ malla: ala, pos: [0, e * 0.8, 0], esc: [e * 5, 1, e * 2.2], sinSombra: true, mat: { color: '#d8dcf0', alfa: 0.35, dobleCara: true, esp: 0.8 } })] })); }
+    return V.nodo({ hijos, sinSombra: true }); };
+  const texBrazo = (q) => V.textura('brazo|' + q, 2048, 1024, (g, W, H) => { const rn = VE.real.ruido2('brazo'), img = g.createImageData(W, H), d = img.data, P = rgb(PIEL[Math.min(3, q + 1)]);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const n = rn.fbm(i * 0.01, j * 0.01, 5), poro = rn(i * 0.9, j * 0.9) > 0.86 ? 0.9 : 1, pliegue = 1 - 0.06 * Math.pow(Math.abs(Math.sin(i * 0.02 + n * 6)), 12), k = (j * W + i) * 4, v = (0.9 + 0.14 * n) * poro * pliegue;
+      d[k] = P[0] * v + 12 * n; d[k + 1] = P[1] * v; d[k + 2] = P[2] * v; d[k + 3] = 255; } g.putImageData(img, 0, 0);
+    const r = VE.rng('vello'); g.strokeStyle = 'rgba(70,48,34,0.55)'; g.lineWidth = 1.4; for (let k = 0; k < 2600; k++) { const x = r() * W, y = r() * H, L = 10 + r() * 22; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + L * 0.6, y + 2, x + L, y + (r() - 0.5) * 6); g.stroke(); }
+    g.fillStyle = 'rgba(190,60,50,0.35)'; for (let k = 0; k < 3; k++) { const x = W * (0.3 + r() * 0.4), y = H * (0.3 + r() * 0.4); const gr = g.createRadialGradient(x, y, 0, x, y, 40); gr.addColorStop(0, 'rgba(200,70,60,0.45)'); gr.addColorStop(1, 'rgba(200,70,60,0)'); g.fillStyle = gr; g.fillRect(x - 40, y - 40, 80, 80); } });   // picaduras
+  /* Antebrazo en macro: cilindro grueso con piel (poros, vello, picaduras). Eje X, radio 1 (escalar). */
+  I.brazoMacro = function (o = {}) { return V.nodo({ malla: MA.parametrica(80, 40, (u, v) => { const a = (v - 0.5) * PI * 1.1, r = 1 + 0.04 * Math.sin(u * 9); return [(u - 0.5) * 8, Math.cos(a) * r - 1, Math.sin(a) * r]; }, { clave: 'brazomacro' }),
+    pos: o.pos, rot: o.rot, esc: o.esc, mat: { color: '#ffffff', mapa: texBrazo(o.quemadura || 2), repetir: [2, 1], esp: 0.25, dureza: 30, envolver: 0.5, borde: 0.4, colorBorde: '#ffb090' } }); };
 
   I.BOTE = BOTE; I.boteBorda = bBorda; I.boteAncho = bAncho; I.boteQuilla = bQuilla;
 })(window.VE = window.VE || {});

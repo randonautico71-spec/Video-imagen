@@ -69,6 +69,17 @@ const ESC = {
     fl(X - 50 * k, Y + 40 * k, 70 * k, 9 * k, '#5be08a'); fl(X - 50 * k, Y + Ht - 150 * k, 130 * k, 20 * k, '#ff4d5e'); x.restore();
   },
 };
+const POSES = {
+  rodillas: (t) => ({ tronco: 30, cuello: 6, cadera_d: 6, cadera_i: 2, rodilla_d: 104, rodilla_i: 100, tobillo_d: -38, tobillo_i: -36, hombro_d: 52, hombro_i: 52, codo_d: 128, codo_i: 128, abrir: 0, abrir_d: -4, abrir_i: -4 }),
+  sombra: (t) => ({ ...V.poses.de_pie, tronco: 3, cuello: -8, hombro_d: 118, codo_d: 118, abrir_d: 18, hombro_i: -4, codo_i: 14 }),
+  lanza: (t) => ({ tronco: 10, cuello: 10, giro: -14, cadera_d: -12, cadera_i: 24, rodilla_d: 16, rodilla_i: 22, tobillo_d: 6, hombro_d: 120, codo_d: 70, abrir_d: 40, hombro_i: 60, codo_i: 20, abrir_i: 14 }),
+  espantar: (t) => ({ tronco: -6, cuello: 4, cadera_d: 78, cadera_i: 74, rodilla_d: 110, rodilla_i: 104, tobillo_d: 20, tobillo_i: 18, hombro_d: 100 + 50 * Math.sin(t * 6), codo_d: 70 + 30 * Math.sin(t * 6 + 1), abrir_d: 40, hombro_i: 80 + 40 * Math.sin(t * 5 + 2), codo_i: 90, abrir_i: 30 }),
+};
+const delante = (rot, baja) => { const a = rot[1]; return [Math.cos(a) * Math.cos(baja), -Math.sin(baja), -Math.sin(a) * Math.cos(baja)]; };
+ESC.poses = (t) => { V.fondo.estudio(esc, {}); const n = Q.get('solo') ? [Q.get('solo')] : Object.keys(POSES), hijos = [V.nodo({ malla: V.malla.plano(20, 20, 1), mat: { color: '#c8b48a' } })];
+  n.forEach((k, i) => { const p = I.naufrago({ id: 'p' + i, t, pose: POSES[k](t), apoyo: 'pies', pos: [0, 0, (i - (n.length - 1) / 2) * 1.1], rot: [0, +(Q.get('rot') || -0.5), 0] }); hijos.push(p);
+    if (k === 'lanza') { const m = V.persona.punto(p, 'p' + i, 'mano_d'), q = V.persona.punto(p, 'p' + i, 'muneca_d'); hijos.push(I.lanza({ m: I.alinear(m, delante([0, -0.5, 0], 0.5)) })); } });
+  V.render(esc, V.nodo({ hijos }), V.camara({ pos: [5.2, 1.6, 0.6], mira: [0, 0.4, 0], fov: 48 }), { ambiente: 'estudio', sombras: { centro: [0, 0.5, 0], radio: 3 } }); };
 window.renderAt = (t) => { esc.abrir(); ESC[vista](t); };
 window.ready = Promise.all([document.fonts.load('700 50px Fredoka')]).catch(() => {});
 </script>

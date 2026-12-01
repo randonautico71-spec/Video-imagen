@@ -168,6 +168,10 @@
   const disco = (M, sp, ancho, alto, sobre) => { const n = sp.n, u = V.v3.norm(V.v3.res([0, 1, 0], V.v3.por(n, n[1]))), w = V.v3.cruz(u, n), p = add(sp.p, n, sobre), B = new Float32Array([u[0], u[1], u[2], 0, n[0], n[1], n[2], 0, w[0], w[1], w[2], 0, p[0], p[1], p[2], 1]);
     return M4.mul(M, M4.mul(B, M4.esc(alto, 0.0012, ancho))); };
 
+  /* Punto del esqueleto en el mundo (mano_d, mano_i, muneca_*, codo_*, hombro_*, cabeza, rodilla_*, tobillo_*, punta_*). */
+  const HUESO_DE = { mano: 'codo', muneca: 'codo', codo: 'hombro', hombro: 'tronco', rodilla: 'cadera', tobillo: 'rodilla', punta: 'tobillo' };
+  V.persona = { G, punto(raiz, id, nombre, desplaza) { const [b, L] = nombre.split('_'), hueso = nombre === 'cabeza' ? 'cuello' : (L ? HUESO_DE[b] + '_' + L : b);
+    const p = G[nombre] || G.cabeza; return V.posicion(raiz, (id || 'persona') + '|' + hueso, desplaza ? add(p, desplaza) : p); } };
   V.modelos = V.modelos || {};
   V.modelos.persona = function (o = {}) {
     const R = reposo(), id = o.id || 'persona', col = Object.assign({}, COLORES, o.colores || {}), t = o.t || 0;
@@ -205,6 +209,7 @@
       const lg = supCabeza(0.616 - 0.004 * C.boca - 0.004 - 0.008 * C.boca, 0); hijos.push(V.nodo({ malla: disc, m: disco(Mc, lg, 0.011, 0.0045 * C.boca, 0.0022), mat: { color: '#e86a6a', esp: 0.2, envolver: 0.8, borde: 0 }, sinSombra: true })); }
     else { const bo = []; for (let k = 0; k <= 10; k++) { const u = k / 10 - 0.5, sp = supCabeza(0.618 + C.sonrisa * 0.012 * (u * u * 4 - 0.35), u * 0.05 * (1 + 0.15 * C.sonrisa)); bo.push(M4.ap(Mc, add(sp.p, sp.n, 0.0018))); }
       hijos.push(V.nodo({ malla: MA.tubo(bo, (q) => 0.0036 * (1 - 0.45 * Math.pow(Math.abs(q - 0.5) * 2, 2)), 6, { dinamica: 'boca|' + id }), mat: { color: col.boca, esp: 0.2, envolver: 0.6, borde: 0 }, sinSombra: true })); }
+    HUESOS.forEach((n, k) => hijos.push(V.nodo({ nombre: (o.id || 'persona') + '|' + n, m: B[k] })));   // huesos (sin malla) para anclar objetos: V.persona.punto(raiz, id, 'mano_d')
     if (o.cabeza) hijos.push(...[].concat(o.cabeza(Mc, { HS, HC })));   // piezas pegadas a la cabeza (pelo en mechones, gorros): en coordenadas de reposo
     const raiz = V.nodo({ nombre: 'persona', pos: (o.pos || [0, 0, 0]).slice(), rot: o.rot, esc: o.esc, hijos });
     if (o.apoyo === 'pies') { let minY = 1e9; for (const z of ['zapatos']) { const m = Mm.sub[z]; if (m) for (let k = 1; k < m.pos.length; k += 3) if (m.pos[k] < minY) minY = m.pos[k]; }
