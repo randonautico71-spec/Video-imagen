@@ -11,6 +11,8 @@
        cara:    { sonrisa: -1..1, boca: 0..1 (abierta, para hablar), cejas: -1..1 (tristes..sorprendidas),
                   parpadeo: 0..1 (si no se da, parpadea solo con t), mirada: [dx, dy] (-1..1) }
        t:       segundos (parpadeo automático y respiración)
+       manga:   largo de la manga de la camiseta (0,42 por defecto; 1 = hasta el codo)
+       extras:  (huesos, G, util) => [nodos] piezas que siguen al esqueleto (huesos: matrices por nombre en el espacio de la persona; G: articulaciones en reposo)
 
    Cómo está hecho: el cuerpo en reposo se define como una función de distancia (elipsoides y cápsulas unidas con
    uniones suaves, así hombros, axilas, cuello y caderas salen de una pieza) y se convierte una vez en malla
@@ -70,7 +72,8 @@
   const CANDIDATOS = { tronco: ['pelvis', 'tronco', 'cuello', 'hombro_d', 'hombro_i', 'cadera_d', 'cadera_i'], cabeza: ['cuello'], pelo: ['cuello'],
     brazo_d: ['tronco', 'hombro_d', 'codo_d'], brazo_i: ['tronco', 'hombro_i', 'codo_i'], pierna_d: ['pelvis', 'cadera_d', 'rodilla_d', 'tobillo_d'], pierna_i: ['pelvis', 'cadera_i', 'rodilla_i', 'tobillo_i'] };
   // fronteras de la ropa como funciones (f = 0 en el borde): se usan para clasificar y para alinear los vértices del borde
-  const manga = (p) => { const L = p[2] > 0 ? 'd' : 'i'; return segD(p, G['hombro_' + L], G['codo_' + L])[1] - 0.42; };
+  let MANGA = 0.42; const REPOSOS = new Map();   // largo de la manga (fracción del brazo; 1 = hasta el codo): una malla en reposo por cada largo
+  const manga = (p) => { const L = p[2] > 0 ? 'd' : 'i'; return segD(p, G['hombro_' + L], G['codo_' + L])[1] - MANGA; };
   const cintura = (p) => p[1] - (0.045 + 0.02 * p[0]), cuelloC = (p) => p[1] - (0.437 + 0.05 * Math.max(0, p[0])), tobilloC = (p) => p[1] - (G.tobillo_d[1] + 0.035);
   const nacimiento = (p) => { const x = HC[0] + (p[0] - HC[0]) / HS, y = HC[1] + (p[1] - HC[1]) / HS; return Math.min(0.742 - y + 0.3 * Math.max(0, x - 0.04), x + 0.025); };
   function frontera(a, b, p) { const k = [a, b].sort().join('|');
@@ -165,7 +168,8 @@
 
   V.modelos = V.modelos || {};
   V.modelos.persona = function (o = {}) {
-    const R = reposo(), id = o.id || 'persona', col = Object.assign({}, COLORES, o.colores || {}), t = o.t || 0;
+    MANGA = o.manga == null ? 0.42 : o.manga; REPOSO = REPOSOS.get(MANGA) || null; const R = reposo(); REPOSOS.set(MANGA, REPOSO);
+    const id = o.id || 'persona', col = Object.assign({}, COLORES, o.colores || {}), t = o.t || 0;
     const P = Object.assign({}, V.poses.de_pie, { abrir: 8 }, typeof o.pose === 'string' ? V.poses[o.pose] : (o.pose || {}));
     // respiración: el pecho sube un poco
     P.tronco = (P.tronco || 0) + 0.8 * Math.sin(t * 1.6);
@@ -199,6 +203,8 @@
       const lg = supCabeza(0.616 - 0.004 * C.boca - 0.004 - 0.008 * C.boca, 0); hijos.push(V.nodo({ malla: disc, m: disco(Mc, lg, 0.011, 0.0045 * C.boca, 0.0022), mat: { color: '#e86a6a', esp: 0.2, envolver: 0.8, borde: 0 }, sinSombra: true })); }
     else { const bo = []; for (let k = 0; k <= 10; k++) { const u = k / 10 - 0.5, sp = supCabeza(0.618 + C.sonrisa * 0.012 * (u * u * 4 - 0.35), u * 0.05 * (1 + 0.15 * C.sonrisa)); bo.push(M4.ap(Mc, add(sp.p, sp.n, 0.0018))); }
       hijos.push(V.nodo({ malla: MA.tubo(bo, (q) => 0.0036 * (1 - 0.45 * Math.pow(Math.abs(q - 0.5) * 2, 2)), 6, { dinamica: 'boca|' + id }), mat: { color: col.boca, esp: 0.2, envolver: 0.6, borde: 0 }, sinSombra: true })); }
+    // piezas añadidas que siguen al esqueleto (pelo largo, abrigo, dedos, objetos en la mano): o.extras(huesos, articulaciones en reposo, utilidades)
+    if (o.extras) { const Hm = {}; HUESOS.forEach((n, i) => { Hm[n] = B[i]; }); hijos.push(...o.extras(Hm, G, { M4, MA, add, t, id, P })); }
     const raiz = V.nodo({ nombre: 'persona', pos: (o.pos || [0, 0, 0]).slice(), rot: o.rot, esc: o.esc, hijos });
     if (o.apoyo === 'pies') { let minY = 1e9; for (const z of ['zapatos']) { const m = Mm.sub[z]; if (m) for (let k = 1; k < m.pos.length; k += 3) if (m.pos[k] < minY) minY = m.pos[k]; }
       const e = typeof o.esc === 'number' ? o.esc : (Array.isArray(o.esc) ? o.esc[1] : 1); raiz.pos[1] += (o.suelo || 0) - minY * e; }
