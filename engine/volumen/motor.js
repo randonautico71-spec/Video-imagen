@@ -139,7 +139,8 @@ void main(){ vec4 w = uM * vec4(aP, 1.0); vW = w.xyz; vN = uNM * aN; vU = aU; vL
 precision highp float; precision highp sampler2DShadow;
 in vec3 vW; in vec3 vN; in vec2 vU; in vec4 vL;
 uniform vec3 uCol, uCam, uLdir, uLcol, uCielo, uSuelo, uBorde, uNiebla;
-uniform float uFade, uAlfa, uLint, uAmb, uEsp, uDureza, uBordeI, uEnv, uEmis, uFres, uTexel;
+uniform float uFade, uAlfa, uLint, uAmb, uEsp, uDureza, uBordeI, uEnv, uEmis, uFres, uTexel, uCorte, uT, uOlas;
+uniform vec3 uRef;
 uniform vec2 uNieblaR, uRep; uniform int uTipo; uniform bool uUsaMapa, uUsaSom;
 uniform sampler2D uMapa; uniform sampler2DShadow uSom;
 out vec4 o;
@@ -157,13 +158,29 @@ void main(){
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(uCam - vW);
   vec3 base = lin(uCol); float a = uAlfa;
-  if (uUsaMapa) { vec4 t = texture(uMapa, vU * uRep); base *= lin(t.rgb); a *= t.a; }
+  if (uUsaMapa) { vec4 t = texture(uMapa, vU * uRep); if (uCorte > 0.0 && t.a < uCorte) discard; base *= lin(t.rgb); a *= uCorte > 0.0 ? 1.0 : t.a; }
   if (uFade > 0.0) a *= smoothstep(0.0, uFade, abs(dot(N, V)));        // capas finas (nubes) que se desvanecen de canto
   if (uTipo == 3) { float s = sombra(N); o = vec4(0.0, 0.0, 0.0, (1.0 - s) * a); return; }
   if (uTipo == 1) {                                   // rayos x / atmosfera: brillo de contorno, mezcla aditiva
     float f = 1.0 - abs(dot(N, V));
     vec3 c = base * (uEmis + pow(f, uFres) * 0.45 * uBordeI + pow(f, 9.0) * 1.4 * uBordeI) * a;
     c = pow(c, vec3(1.0 / 2.2)); o = vec4(c, max(c.r, max(c.g, c.b))); return;
+  }
+  if (uTipo == 4) {                                   // agua: rizado fino procedural, fresnel con el cielo y destellos del sol
+    float dist = distance(vW, uCam); vec2 q = vW.xz; float t = uT, k = uOlas * (0.35 + 0.65 * exp(-dist / 60.0));
+    vec2 g = vec2(0.0); vec2 dd[6]; dd[0] = vec2(0.83, 0.55); dd[1] = vec2(-0.42, 0.91); dd[2] = vec2(0.97, -0.24); dd[3] = vec2(-0.71, -0.70); dd[4] = vec2(0.26, 0.96); dd[5] = vec2(-0.95, 0.31);
+    float fq[6]; fq[0] = 0.9; fq[1] = 1.7; fq[2] = 3.1; fq[3] = 5.3; fq[4] = 8.9; fq[5] = 14.0; float pw[6]; pw[0] = 0.35; pw[1] = 0.5; pw[2] = 0.75; pw[3] = 1.0; pw[4] = 1.1; pw[5] = 1.0;
+    for (int i = 0; i < 6; i++) { float f = fq[i], ph = dot(q, dd[i]) * f + t * sqrt(9.8 * f) * 0.55 + float(i) * 1.7; float amp = 0.55 / f * (1.0 - smoothstep(0.0, 1.0, f * dist / 900.0)); g += dd[i] * cos(ph) * amp * f * 0.17 * pw[i]; }
+    N = normalize(N + vec3(-g.x, 0.0, -g.y) * k);
+    float nv = max(dot(N, V), 0.0), fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+    vec3 hemi = mix(lin(uSuelo), lin(uCielo), N.y * 0.5 + 0.5) * uAmb, L = lin(uLcol) * uLint; float s = sombra(N);
+    float nl = max(dot(N, uLdir), 0.0); vec3 cuerpo = base * (hemi + L * (0.35 + 0.65 * nl) * s * 0.75);
+    vec3 H = normalize(uLdir + V); float dur = uDureza * mix(1.0, 0.06, smoothstep(15.0, 500.0, dist));
+    float sp = pow(max(dot(N, H), 0.0), dur) * uEsp * (dur + 8.0) / (uDureza + 8.0) * step(0.0, dot(N, uLdir));
+    vec3 c = mix(cuerpo, lin(uRef), fr * 0.85); float ao = mix(a, 1.0, fr);
+    vec3 brillo = L * sp * s * 0.8;
+    if (uNieblaR.y > 0.0) { float f = smoothstep(uNieblaR.x, uNieblaR.y, dist); c = mix(c, lin(uNiebla), f); ao = mix(ao, 1.0, f); brillo *= 1.0 - f * 0.6; }
+    c = c * ao + brillo; c = pow(c, vec3(1.0 / 2.2)); o = vec4(c, min(1.0, ao + max(brillo.r, max(brillo.g, brillo.b)))); return;
   }
   if (uTipo == 2) { vec3 c = pow(base, vec3(1.0 / 2.2)) * a; o = vec4(c, a); return; }
   float nl = dot(N, uLdir);
@@ -180,9 +197,9 @@ void main(){
   o = vec4(c * a, a);
 }`;
   const VS_S = `#version 300 es
-in vec3 aP; uniform mat4 uM, uLuz; void main(){ gl_Position = uLuz * uM * vec4(aP, 1.0); }`;
+in vec3 aP; in vec2 aU; out vec2 vU; uniform mat4 uM, uLuz; void main(){ vU = aU; gl_Position = uLuz * uM * vec4(aP, 1.0); }`;
   const FS_S = `#version 300 es
-precision mediump float; out vec4 o; void main(){ o = vec4(1.0); }`;
+precision mediump float; in vec2 vU; uniform sampler2D uMapa; uniform float uCorte; uniform vec2 uRep; out vec4 o; void main(){ if (uCorte > 0.0 && texture(uMapa, vU * uRep).a < uCorte) discard; o = vec4(1.0); }`;
 
   function compilar(gl, vs, fs) {
     const sh = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error('Shader: ' + gl.getShaderInfoLog(h)); return h; };
@@ -240,12 +257,12 @@ precision mediump float; out vec4 o; void main(){ o = vec4(1.0); }`;
     R.som = { t, fb, tam }; return R.som;
   }
 
-  const TIPOS = { mate: 0, brillo: 0, rayosx: 1, plano: 2, sombra: 3 };
+  const TIPOS = { mate: 0, brillo: 0, rayosx: 1, plano: 2, sombra: 3, agua: 4 };
   const DEF = {
     mate:   { esp: 0.22, dureza: 22, envolver: 0.2, borde: 1, emision: 0 },
     brillo: { esp: 0.7, dureza: 60, envolver: 0.2, borde: 1, emision: 0 },
     rayosx: { fresnel: 2.5, borde: 1.0, emision: 0.05 },
-    plano:  {}, sombra: { alfa: 0.45 }
+    plano:  {}, sombra: { alfa: 0.45 }, agua: { esp: 1.0, dureza: 400, envolver: 0, borde: 0, emision: 0 }
   };
 
   /* Dibuja la escena y la pega en esc.ctx (unidades de diseno, cubre todo el lienzo).
@@ -270,9 +287,11 @@ precision mediump float; out vec4 o; void main(){ o = vec4(1.0); }`;
       g.enable(g.DEPTH_TEST); g.depthMask(true); g.disable(g.BLEND); g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(1.5, 3); g.disable(g.CULL_FACE);
       g.useProgram(R.progS.p); g.uniformMatrix4fv(R.progS.u.uLuz, false, luzVP);
       for (const e of lista) { const mt = e.n.mat || {}; const tp = mt.tipo || 'mate';
-        if (e.n.sinSombra || tp === 'rayosx' || tp === 'sombra' || tp === 'plano' || (mt.alfa != null && mt.alfa < 0.5)) continue;
+        if (e.n.sinSombra || tp === 'rayosx' || tp === 'sombra' || tp === 'plano' || tp === 'agua' || (mt.alfa != null && mt.alfa < 0.5)) continue;
         const m = e.n.malla.dinamica ? actualizarMalla(g, e.n.malla) : subirMalla(g, e.n.malla);
-        g.uniformMatrix4fv(R.progS.u.uM, false, e.M); g.bindVertexArray(m.__vao); g.drawElements(g.TRIANGLES, m.__n, m.__tipo, 0); }
+        g.uniformMatrix4fv(R.progS.u.uM, false, e.M); const cc = mt.corte && mt.mapa ? mt.corte : 0; g.uniform1f(R.progS.u.uCorte, cc);
+        if (cc) { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, textura(R, mt.mapa)); g.uniform1i(R.progS.u.uMapa, 0); const rp = mt.repetir || [1, 1]; g.uniform2f(R.progS.u.uRep, rp[0], rp[1]); }
+        g.bindVertexArray(m.__vao); g.drawElements(g.TRIANGLES, m.__n, m.__tipo, 0); }
       g.disable(g.POLYGON_OFFSET_FILL); g.bindFramebuffer(g.FRAMEBUFFER, null);
     }
 
@@ -282,7 +301,7 @@ precision mediump float; out vec4 o; void main(){ o = vec4(1.0); }`;
     g.uniformMatrix4fv(u.uVP, false, vp); g.uniformMatrix4fv(u.uLuz, false, luzVP); g.uniform3fv(u.uCam, cam.pos);
     g.uniform3fv(u.uLdir, ldir); g.uniform3fv(u.uLcol, col3(A.luz.color)); g.uniform1f(u.uLint, A.luz.intensidad);
     g.uniform3fv(u.uCielo, col3(A.cielo)); g.uniform3fv(u.uSuelo, col3(A.suelo)); g.uniform1f(u.uAmb, A.ambiente);
-    g.uniform1i(u.uUsaSom, usaSom ? 1 : 0); g.uniform1f(u.uTexel, texel);
+    g.uniform1i(u.uUsaSom, usaSom ? 1 : 0); g.uniform1f(u.uTexel, texel); if (u.uT) g.uniform1f(u.uT, o.t || 0);
     g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, usaSom ? R.som.t : null); g.uniform1i(u.uSom, 1); g.uniform1i(u.uMapa, 0);
     const nie = o.niebla; g.uniform3fv(u.uNiebla, col3(nie ? nie.color : '#000')); g.uniform2f(u.uNieblaR, nie ? nie.cerca : 0, nie ? nie.lejos : 0);
 
@@ -290,7 +309,7 @@ precision mediump float; out vec4 o; void main(){ o = vec4(1.0); }`;
     const prof = (e) => { const q = M.ap4(vp, [e.M[12], e.M[13], e.M[14]]); return q[3]; };
     const item = lista.filter(e => !(fuerzaX >= 1 && e.n.sinRayos)).map(e => { let mt = e.n.mat || {}; if (fuerzaX >= 1 && mt.tipo !== 'sombra') mt = Object.assign({}, mt, { tipo: 'rayosx', color: o.colorRayos || mt.colorRayos || '#7fc4ff' });
       const tp = mt.tipo || 'mate'; const alfa = (mt.alfa == null ? (DEF[tp].alfa == null ? 1 : DEF[tp].alfa) : mt.alfa) * (e.n.alfa == null ? 1 : e.n.alfa);
-      const grupo = tp === 'sombra' ? 1 : (tp === 'rayosx' ? 3 : (alfa < 0.999 ? 2 : 0)); return { e, mt, tp, alfa, grupo, z: prof(e) }; })
+      const grupo = tp === 'sombra' ? 1 : (tp === 'rayosx' ? 3 : (alfa < 0.999 || tp === 'agua' ? 2 : 0)); return { e, mt, tp, alfa, grupo, z: prof(e) }; })
       .filter(i => i.alfa > 0.001 && !(fuerzaX >= 1 && i.tp === 'sombra'));
     item.sort((a, b) => a.grupo - b.grupo || (a.grupo === 0 ? a.z - b.z : b.z - a.z));
 
@@ -305,7 +324,7 @@ precision mediump float; out vec4 o; void main(){ o = vec4(1.0); }`;
       const nm = M.normal(e.M);
       g.uniformMatrix4fv(u.uM, false, e.M); g.uniformMatrix3fv(u.uNM, false, nm);
       g.uniform3fv(u.uCol, col3(mt.color || '#cccccc')); g.uniform1f(u.uAlfa, it.alfa * (fuerzaX > 0 && fuerzaX < 1 && it.grupo !== 3 ? 1 - fuerzaX : 1));
-      g.uniform1i(u.uTipo, TIPOS[tp]);
+      g.uniform1i(u.uTipo, TIPOS[tp]); g.uniform1f(u.uCorte, mt.corte || 0); g.uniform1f(u.uOlas, mt.olas == null ? 1 : mt.olas); g.uniform3fv(u.uRef, col3(mt.reflejo || A.cielo));
       g.uniform1f(u.uEsp, mt.esp == null ? (d.esp || 0) : mt.esp); g.uniform1f(u.uDureza, mt.dureza || d.dureza || 16);
       g.uniform1f(u.uEnv, mt.envolver == null ? (d.envolver || 0) : mt.envolver); g.uniform1f(u.uEmis, mt.emision == null ? (d.emision || 0) : mt.emision);
       g.uniform1f(u.uFres, mt.fresnel || d.fresnel || 2); g.uniform1f(u.uFade, mt.desvanecer || 0); const rp = mt.repetir || [1, 1]; g.uniform2f(u.uRep, rp[0], rp[1]);
