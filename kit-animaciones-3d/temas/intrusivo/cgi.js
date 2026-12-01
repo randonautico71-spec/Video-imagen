@@ -248,7 +248,7 @@ function camara(q, t, H) {
     case 'p08': eye = [c[0] + 4.2, 2.6, c[2] + mix(-5.5, -3.5, u)]; target = [c[0], 1.9, c[2] + .2]; fov = 50; break;
     case 'p09': eye = [c[0] + .1 - u * .05, 1.22, c[2] - .2]; target = [c[0] + .01, 1.19, c[2] - .54]; fov = 40; break;
     case 'p10': eye = [c[0] - 4.4, 3.4, c[2] + mix(5, 1, u)]; target = [c[0] - .2, 2.3, c[2] - .8]; fov = 50; break;
-    case 'p11': eye = [c[0] - .4 + u * .3, 1.25, c[2] - 2.5 - mix(3.5, 1.5, u)]; target = [c[0] + .6, 1.1, c[2] - 14]; fov = 46; break;
+    case 'p11': eye = [c[0] - .2 + u * .25, .95, c[2] - 2.6 - mix(.4, 1.6, u)]; target = [c[0] + .3, .95, c[2] - 11]; fov = 38; break;
     case 'p12': eye = [c[0] - 4.6, 3.2, c[2] + mix(7, 4, u)]; target = [c[0], mix(2.6, 4.2, u), c[2] - .5]; fov = 52; break;
     case 'p13': eye = [c[0] + 4.2, 3.0, c[2] + mix(3, 6.5, u)]; target = [c[0], mix(2.6, 4.2, u), c[2] - .5]; fov = 52; break;
     case 'p14': eye = [c[0] - 3.4, 2.4, c[2] + 10]; target = [c[0], mix(2.2, 4.6, u), c[2] - 3]; fov = 52; break;
@@ -345,11 +345,11 @@ function escena(x, y, z, info) {
 M.ESPECIES.oso = { bl: .66, bh: .4, bw: .36, L1: .4, L2: .38, lr: .12, amp: .25, fold: .5, freq: .7, gait: M.PASO, bob: .02, alto: .98, nx: .42, ny: .02, nr: .2, nod: .02, hl: .19, hh: .15, hw: .15, sl: .2, sd: .06, sr: .085, el: .07, er: .055, tx: -.1, ty: -.05, tw: .02, tr: .06, k: .14, zarpa: 1, colaPunta: .8, orejaPunta: .95, ojo: .7, cruz: .55 };
 let OSO = null;
 function sdOso(x, y, z) {
-  const H = S.H, zo = S.q.id === 'b_oso' ? H.z - 24 + (S.t - 26.2) * 0 : H.z - 12, xo = S.q.id === 'b_oso' ? H.x + 1.2 : H.x + .6;
+  const H = S.H, zo = S.q.id === 'b_oso' ? H.z - 24 + (S.t - 26.2) * 0 : H.z - 11, xo = S.q.id === 'b_oso' ? H.x + 1.2 : H.x + .3;
   const b = len(x - xo, y - 1.2, z - zo) - 2.8; if (b > .2) return b;
-  if (!OSO || OSO.t !== S.t) { OSO = { t: S.t, a: M.cuadrupedo('oso', 0, 0, S.q.id === 'b_oso' ? S.t : 0, 0, 1.6, { v: S.q.id === 'b_oso' ? .9 : 0 }) }; }
+  if (!OSO || OSO.t !== S.t) { OSO = { t: S.t, a: M.cuadrupedo('oso', 0, 0, S.q.id === 'b_oso' ? S.t : 0, 0, S.q.id === 'b_oso' ? 1.6 : 1.35, { v: S.q.id === 'b_oso' ? .9 : 0 }) }; }
   // el modelo avanza hacia +x: lo giramos para que mire al coche (+z) o camine por el carril
-  const ga = S.q.id === 'b_oso' ? Math.PI / 2 : -.5, cg = Math.cos(ga), sg = Math.sin(ga), px = x - xo, pz = z - zo, lx = pz * cg - px * sg, lz = pz * sg + px * cg;
+  const ga = S.q.id === 'b_oso' ? Math.PI / 2 : .45, cg = Math.cos(ga), sg = Math.sin(ga), px = x - xo, pz = z - zo, lx = pz * cg - px * sg, lz = pz * sg + px * cg;
   return M.sdAnimal(OSO.a, lx, y, lz) - .006 * vn(x * 60, y * 60, z * 60);
 }
 
@@ -409,7 +409,7 @@ function material(x, y, z, n) {
     if (inf.m === 'cuerda') return { tipo: 'mate', alb: [.4, .05, .05], spec: .1, rough: 8 };
     return { tipo: 'mate', alb: [.04, .035, .03], spec: .1, rough: 8 }; }
   if (m === 'bocadillo') return { tipo: 'bocadillo' };
-  if (m === 'oso') { const g = .82 + .18 * vn(x * 30, y * 30, z * 30); const H = S.H, zo = S.q.id === 'b_oso' ? H.z - 24 : H.z - 12, xo = S.q.id === 'b_oso' ? H.x + 1.2 : H.x + .6, ga = S.q.id === 'b_oso' ? Math.PI / 2 : -.5, px = x - xo, pz = z - zo;
+  if (m === 'oso') { const g = .82 + .18 * vn(x * 30, y * 30, z * 30); const H = S.H, zo = S.q.id === 'b_oso' ? H.z - 24 : H.z - 11, xo = S.q.id === 'b_oso' ? H.x + 1.2 : H.x + .3, ga = S.q.id === 'b_oso' ? Math.PI / 2 : .45, px = x - xo, pz = z - zo;
     const pr = M.primCercana(OSO.a, pz * Math.cos(ga) - px * Math.sin(ga), y, pz * Math.sin(ga) + px * Math.cos(ga)); if (pr && (pr.m === 'nariz' || pr.m === 'ojo')) return { tipo: 'mate', alb: [.01, .01, .012], spec: 1.5, rough: 120 };
     return { tipo: 'pelo', alb: [.62 * g, .6 * g, .55 * g], spec: .15, rough: 8, sss: 1 }; }
   if (m === 'p_cristal') return { tipo: 'vidrio', alb: [.3, .35, .4], refl: 1, F0: .1, emit: [.4, .45, .5] };
