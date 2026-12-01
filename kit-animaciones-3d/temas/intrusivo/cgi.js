@@ -253,7 +253,7 @@ function camara(q, t, H) {
     case 'p13': { const k = subida(q, t); eye = [c[0] + 4.2, 3.0, c[2] + mix(3, 6.5, u)]; target = [c[0] + .1 * k, 2.4 + 1.2 * k, c[2] - .5 - 7 * k]; fov = 52; break; }
     case 'p14': { const k = subida(q, t); eye = [c[0] - 3.4, 2.4, c[2] + 10]; target = [c[0], 2.2 + 1.4 * k, c[2] - 3 - 8 * k]; fov = 52; break; }
     case 'p15': eye = [c[0] - 1, mix(4, 14, ease(u)), c[2] + mix(10, 16, u)]; target = [c[0], .8, c[2] - 12]; fov = 50; break;
-    case 'p16': eye = [c[0] - 1.2, 2.2, Z0 - V * q.t0 + 6]; target = [c[0], 1.0, c[2] - 10]; fov = 44; break;
+    case 'p16': { const dt = t - q.t0; eye = [c[0] - 1.4, 2.4, Z0 - V * q.t0 + 7 - V * .72 * dt]; target = [c[0] - .2, 1.2, c[2] - 12]; fov = 44; break; }
     case 'b_oso': eye = [c[0] + 3, 1.6, c[2] - 6]; target = [c[0] + 2, 1.2, c[2] - 26]; fov = 44; break;
     default: eye = [c[0] - 6, 2.5, c[2] + 8]; target = c;
   }
@@ -301,7 +301,7 @@ function prepara(t) {
   // los del otro sentido: posición absoluta
   for (const c of tr) if (c.sent === -1) c.z = c.dz - c.v * t + (H.z - (Z0 - V * t)) * 0 + (Z0 - V * t);
   const cam = camara(q, t, H);
-  S = { t, q, H, cam, trafico: tr.filter(c => Math.abs(c.z - cam.eye[2]) < 260 && !(q.id === 'p08' && c.sent === 1 && Math.abs(c.z - H.z) < 22)), dano: H.dano || 0,
+  S = { t, q, H, cam, trafico: tr.filter(c => Math.abs(c.z - cam.eye[2]) < 260 && !(q.id === 'p08' && c.sent === 1 && Math.abs(c.z - H.z) < 22) && !(q.id === 'p16' && c.sent === 1 && c.x === RD.carrilB && c.z > H.z)), dano: H.dano || 0,
     o: { dano: H.dano || 0, foto: .35 * Math.sin(t * 2.6) * (q.id === 'p09' ? 1 : .3), respira: q.id === 'p08' ? Math.sin((t - 20.4) * 1.6) * ss(21.4, 22, t) : .3 * Math.sin(t * 1.3), giroCab: q.id === 'p07' ? -.25 : 0 },
     oso: q.id === 'p11' || q.id === 'b_oso', bocadillos: [], lamparas: LAMPARAS(cam.eye[2]), luzInt: q.tipo === 'inserto' ? 1.4 : 1 };
   { const f = vnorm(vsub(cam.target, cam.eye)), r = vnorm(vcross(f, [0, 1, 0])), u = vcross(r, f); S.base = { f, r, u }; }
