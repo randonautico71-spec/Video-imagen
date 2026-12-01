@@ -299,7 +299,7 @@ function prepara(t) {
   // los del otro sentido: posición absoluta
   for (const c of tr) if (c.sent === -1) c.z = c.dz - c.v * t + (H.z - (Z0 - V * t)) * 0 + (Z0 - V * t);
   const cam = camara(q, t, H);
-  S = { t, q, H, cam, trafico: tr.filter(c => Math.abs(c.z - cam.eye[2]) < 260), dano: H.dano || 0,
+  S = { t, q, H, cam, trafico: tr.filter(c => Math.abs(c.z - cam.eye[2]) < 260 && !(q.id === 'p08' && c.sent === 1 && Math.abs(c.z - H.z) < 22)), dano: H.dano || 0,
     o: { dano: H.dano || 0, foto: .35 * Math.sin(t * 2.6) * (q.id === 'p09' ? 1 : .3), respira: q.id === 'p08' ? Math.sin((t - 20.4) * 1.6) * ss(21.4, 22, t) : .3 * Math.sin(t * 1.3), giroCab: q.id === 'p07' ? -.25 : 0 },
     oso: q.id === 'p11' || q.id === 'b_oso', bocadillos: [], lamparas: LAMPARAS(cam.eye[2]), luzInt: q.tipo === 'inserto' ? 1.4 : 1 };
   { const f = vnorm(vsub(cam.target, cam.eye)), r = vnorm(vcross(f, [0, 1, 0])), u = vcross(r, f); S.base = { f, r, u }; }
