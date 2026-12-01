@@ -192,7 +192,7 @@ const Z0 = 0;
 // tráfico: coches propios del plano (posición en función de t); el héroe se calcula aparte
 const TRAFICO = (() => { const r = []; const R = s => h1(s * 13.37);
   const cols = ['blanco', 'gris', 'azul', 'negro', 'plata', 'amarillo', 'verde', 'blanco', 'gris', 'azul', 'plata', 'negro', 'blanco', 'azul', 'gris', 'plata'];
-  for (let i = 0; i < 16; i++) { const carril = i % 2 ? RD.carrilA : RD.carrilB, dz = (i - 7.5) * 9.5 + (R(i) - .5) * 3; if (carril === RD.carrilB && Math.abs(dz) < 12) continue; r.push({ x: carril, dz, v: V + (R(i + 5) - .5) * 1.2, col: COL[cols[i]], sent: 1 }); }
+  for (let i = 0; i < 16; i++) { const carril = i % 2 ? RD.carrilA : RD.carrilB, dz = (i - 7.5) * 9.5 + (R(i) - .5) * 3; if (carril === RD.carrilB && Math.abs(dz) < 12) continue; r.push({ x: carril, dz, v: carril === RD.carrilB ? V : V + (R(i + 5) - .5) * 1.2, col: COL[cols[i]], sent: 1 }); }   // en el carril del protagonista, a su misma velocidad (nunca lo alcanzan)
   for (let i = 0; i < 12; i++) r.push({ x: -(i % 2 ? RD.carrilA : RD.carrilB), dz: -500 + i * 85 + R(i + 40) * 20, v: -26 - R(i + 30) * 4, col: COL[cols[(i + 3) % cols.length]], sent: -1 });
   return r; })();
 
