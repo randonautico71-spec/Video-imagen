@@ -25,14 +25,17 @@
   function dedos(Bc, G, L, cierre, palmaArriba, id, col) {
     const s = L === 'd' ? 1 : -1, dir = G['dir_' + L], W = G['muneca_' + L], h = [];
     const lado = V.v3.norm(V.v3.cruz(dir, [1, 0, 0])), palma = V.v3.norm(V.v3.cruz(lado, dir)).map(v => v * (palmaArriba ? -1 : 1));
-    const mat = { color: col, esp: 0.15, dureza: 22, envolver: 0.45, borde: 0.5 };
-    const base0 = add(W, dir, 0.085);
-    for (let f = 0; f < 4; f++) { const off = (f - 1.5) * 0.019, Ls = [0.042, 0.048, 0.045, 0.036][f], ang = cierre * 1.45;
-      let p = add(base0, lado, off), d = dir.slice(); const pts = [M4.ap(Bc, p)];
-      for (let k = 0; k < 3; k++) { const a = ang * (k ? 1 : 0.6); d = V.v3.norm(add(V.v3.por(d, Math.cos(a / 3 * 1.6)), palma, Math.sin(a / 3 * 1.6))); p = add(p, d, Ls / 3 * (k === 0 ? 1.2 : 0.9)); pts.push(M4.ap(Bc, p)); }
-      h.push(V.nodo({ malla: MA.tubo(pts, (q) => 0.0085 - 0.0025 * q, 8, { dinamica: `dedo${f}${L}|${id}` }), mat })); }
-    const pb = add(add(W, dir, 0.03), lado, -0.028 * s * 0 - 0.03), pd = V.v3.norm(add(add(V.v3.por(dir, 0.6), lado, -0.7), palma, 0.3 + 0.6 * cierre));
-    h.push(V.nodo({ malla: MA.tubo([M4.ap(Bc, pb), M4.ap(Bc, add(pb, pd, 0.035)), M4.ap(Bc, add(pb, pd, 0.06))], (q) => 0.0105 - 0.003 * q, 8, { dinamica: `pulgar${L}|${id}` }), mat }));
+    const mat = { color: col, esp: 0.18, dureza: 24, envolver: 0.45, borde: 0.5 };
+    const base0 = add(W, dir, 0.088), LARGO = [0.072, 0.082, 0.077, 0.062], GRUESO = [0.0098, 0.0102, 0.0096, 0.0085];
+    for (let f = 0; f < 4; f++) { const off = (f - 1.5) * 0.0205, ang = cierre * (1.5 + 0.1 * f), abre = (f - 1.5) * 0.06 * (1 - cierre);
+      let p = add(add(base0, lado, off), dir, -0.004 * Math.abs(f - 1.5)), d = V.v3.norm(add(dir, lado, abre)); const pts = [M4.ap(Bc, add(p, d, -0.012))];
+      const fal = [0.45, 0.32, 0.23]; for (let k = 0; k < 3; k++) { const a = ang * [0.55, 1.0, 0.8][k]; d = V.v3.norm(add(V.v3.por(d, Math.cos(a / 1.6)), palma, Math.sin(a / 1.6))); p = add(p, d, LARGO[f] * fal[k]); pts.push(M4.ap(Bc, p)); }
+      h.push(V.nodo({ malla: MA.tubo(pts, (q) => GRUESO[f] * (1 - 0.22 * q), 10, { dinamica: `dedo${f}${L}|${id}` }), mat }));
+      h.push(V.nodo({ malla: MA.esfera(10), m: M4.mul(Bc, M4.mul(M4.tras(...add(add(base0, lado, off), dir, -0.006)), M4.esc(GRUESO[f] * 1.12))), mat })); }   // nudillo
+    // pulgar: sale del lateral de la palma, cerca de la muñeca, y se dobla hacia la palma al cerrar
+    const pb = add(add(W, dir, 0.03), lado, -0.034), pd0 = V.v3.norm(add(add(V.v3.por(dir, 0.75), lado, -0.55), palma, 0.25 + 0.55 * cierre)), pd1 = V.v3.norm(add(pd0, palma, 0.35 + 0.5 * cierre));
+    const p1 = add(pb, pd0, 0.035), p2 = add(p1, pd1, 0.03);
+    h.push(V.nodo({ malla: MA.tubo([M4.ap(Bc, add(pb, pd0, -0.01)), M4.ap(Bc, pb), M4.ap(Bc, p1), M4.ap(Bc, p2)], (q) => 0.0125 - 0.003 * q, 10, { dinamica: `pulgar${L}|${id}` }), mat }));
     return h;
   }
   // pelo largo: mechones desde el cuero cabelludo que caen con la gravedad y se balancean con retardo (inercia)
@@ -92,7 +95,7 @@
     const manos = Object.assign({ d: 'abierta', i: 'abierta' }, o.manos || {});
     const cierre = (m) => typeof m === 'number' ? m : m === 'puno' ? 1 : m === 'agarre' ? 0.62 : m === 'tendida' ? 0.15 : 0.12;
     const reg = o.registro || null, loc = {}; if (reg) { for (const k in reg) delete reg[k]; }
-    const raiz = V.modelos.persona({ id, manga: o.manga || (quien === 'joven' ? 1.97 : 1.05), pose: o.pose, pos: o.pos, rot: o.rot, esc: o.esc, apoyo: o.apoyo || 'pies', suelo: o.suelo, t, cara: o.cara, colores: col, materiales: o.materiales,
+    const raiz = V.modelos.persona({ id, palma: true, manga: o.manga || (quien === 'joven' ? 1.97 : 1.05), pose: o.pose, pos: o.pos, rot: o.rot, esc: o.esc, apoyo: o.apoyo || 'pies', suelo: o.suelo, t, cara: o.cara, colores: col, materiales: o.materiales,
       extras: (B, G) => { const h = [];
         if (o.sinRopa) return [];   // solo el cuerpo (rayos X)
         h.push(...(quien === 'ella' ? peloLargo(B.cuello, G, t, vel, id, col.pelo) : peloCorto(B.cuello, G, t, id, col.pelo)));

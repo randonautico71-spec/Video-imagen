@@ -5,13 +5,15 @@
        pose:    las mismas poses que el maniqui (V.poses, V.pose.andar/correr/mezclar) y además V.pose.paseo(fase)
                 (andar natural: tobillos que despegan, giro de hombros contra caderas) y V.pose.saludo(t).
                 Claves extra: giro, balanceo, mirar (girar la cabeza), abrir_d / abrir_i (separar cada brazo por su cuenta),
-                rotar_d / rotar_i (girar el brazo sobre su eje: para saludar con el antebrazo hacia arriba).
+                rotar_d / rotar_i (girar el brazo sobre su eje: para saludar con el antebrazo hacia arriba),
+                prona_d / prona_i (girar el antebrazo y la mano sobre su eje, en grados: 180 = palma al revés, p. ej. para teclear).
        id:      nombre único por personaje en la escena (cada uno tiene sus propias mallas dinámicas)
        colores: { piel, pelo, camiseta, pantalon, zapatos, ojos, boca, colorete }
        cara:    { sonrisa: -1..1, boca: 0..1 (abierta, para hablar), cejas: -1..1 (tristes..sorprendidas),
                   parpadeo: 0..1 (si no se da, parpadea solo con t), mirada: [dx, dy] (-1..1) }
        t:       segundos (parpadeo automático y respiración)
        manga:   largo de la manga de la camiseta (0,42 por defecto; 1 = hasta el codo; 2 = hasta la muñeca)
+       palma:   true = la mano acaba en una palma plana (sin manopla) para ponerle dedos articulados aparte
        extras:  (huesos, G, util) => [nodos] piezas que siguen al esqueleto (huesos: matrices por nombre en el espacio de la persona; G: articulaciones en reposo)
        mapas:   { zona: lienzo } textura por zona (piel, pelo, camiseta, pantalon, zapatos) con UV cilíndricas del cuerpo en reposo:
                 u = angulo desde el frente, simetrico (0 = delante, +X; 1 = espalda; sin costura), v = 0 en la coronilla .. 1 en las plantas (y = 0,86 .. -1,0).
@@ -58,6 +60,7 @@
     return smin(t, capR(x, y, z, [0.0, 0.43, 0], [0.012, 0.56, 0], 0.058, 0.052), 0.05); }
   function brazoD(x, y, z, L) { const S = G['hombro_' + L], E = G['codo_' + L], W = G['muneca_' + L], d = G['dir_' + L];
     let a = capR(x, y, z, S, E, 0.056, 0.044); a = smin(a, capR(x, y, z, E, W, 0.043, 0.033), 0.025);
+    if (PALMA) { const c = add(W, d, 0.048); return smin(a, ell(x, y, z, c, [0.019, 0.05, 0.041]), 0.018); }   // solo la palma, plana: los dedos los pone quien la viste
     a = smin(a, capR(x, y, z, add(W, d, 0.02), add(W, d, 0.105), 0.036, 0.031), 0.02);
     return smin(a, capR(x, y, z, add(add(W, d, 0.035), [0.022, 0, 0]), add(add(W, d, 0.075), [0.045, 0, 0]), 0.014, 0.012), 0.01); }
   function piernaD(x, y, z, L) { const H = G['cadera_' + L], K = G['rodilla_' + L], A = G['tobillo_' + L];
@@ -76,7 +79,7 @@
   const CANDIDATOS = { tronco: ['pelvis', 'tronco', 'cuello', 'hombro_d', 'hombro_i', 'cadera_d', 'cadera_i'], cabeza: ['cuello'], pelo: ['cuello'],
     brazo_d: ['tronco', 'hombro_d', 'codo_d'], brazo_i: ['tronco', 'hombro_i', 'codo_i'], pierna_d: ['pelvis', 'cadera_d', 'rodilla_d', 'tobillo_d'], pierna_i: ['pelvis', 'cadera_i', 'rodilla_i', 'tobillo_i'] };
   // fronteras de la ropa como funciones (f = 0 en el borde): se usan para clasificar y para alinear los vértices del borde
-  let MANGA = 0.42; const REPOSOS = new Map();   // largo de la manga (fracción del brazo; 1 = hasta el codo): una malla en reposo por cada largo
+  let MANGA = 0.42, PALMA = false; const REPOSOS = new Map();   // largo de la manga (fracción del brazo; 1 = hasta el codo): una malla en reposo por cada largo
   const manga = (p) => { const L = p[2] > 0 ? 'd' : 'i', h = segD(p, G['hombro_' + L], G['codo_' + L])[1]; return (h < 1 ? h : 1 + segD(p, G['codo_' + L], G['muneca_' + L])[1] + (segD(p, G['codo_' + L], G['muneca_' + L])[1] >= 1 ? 0.5 : 0)) - MANGA; };   // 0..1 brazo, 1..2 antebrazo, > 2 mano
   const cintura = (p) => p[1] - (0.045 + 0.02 * p[0]), cuelloC = (p) => p[1] - (0.437 + 0.05 * Math.max(0, p[0])), tobilloC = (p) => p[1] - (G.tobillo_d[1] + 0.035);
   const nacimiento = (p) => { const x = HC[0] + (p[0] - HC[0]) / HS, y = HC[1] + (p[1] - HC[1]) / HS; return Math.min(0.742 - y + 0.3 * Math.max(0, x - 0.04), x + 0.025); };
@@ -135,6 +138,8 @@
   }
 
   // ---------------------------------------------------------------- poses: matrices de cada hueso (de reposo a pose), en espacio del modelo
+  const rotEje = (e, a) => { const [x, y, z] = e, c = Math.cos(a), sn = Math.sin(a), t = 1 - c, m = M4.id();   // giro de a rad alrededor del eje unitario e
+    m[0] = t * x * x + c; m[1] = t * x * y + sn * z; m[2] = t * x * z - sn * y; m[4] = t * x * y - sn * z; m[5] = t * y * y + c; m[6] = t * y * z + sn * x; m[8] = t * x * z + sn * y; m[9] = t * y * z - sn * x; m[10] = t * z * z + c; return m; };
   const piv = (p, R) => M4.mul(M4.mul(M4.tras(p[0], p[1], p[2]), R), M4.tras(-p[0], -p[1], -p[2]));
   function huesos(P) {
     const g = (k, def = 0) => (P[k] == null ? def : P[k]) * D, B = {};
@@ -144,6 +149,7 @@
     for (const s of [1, -1]) { const L = s > 0 ? 'd' : 'i', ab = -(P['abrir_' + L] == null ? g('abrir', 6) : g('abrir_' + L)) * s, ab0 = -A0 * D * s;
       B['hombro_' + L] = M4.mul(B.tronco, piv(G['hombro_' + L], M4.mul(M4.mul(M4.mul(M4.rotX(ab), M4.rotZ(g('hombro_' + L))), M4.rotY(g('rotar_' + L) * s)), M4.rotX(-ab0))));
       B['codo_' + L] = M4.mul(B['hombro_' + L], piv(G['codo_' + L], M4.mul(M4.mul(M4.rotX(ab0), M4.rotZ(g('codo_' + L))), M4.rotX(-ab0))));
+      if (P['prona_' + L]) B['codo_' + L] = M4.mul(B['codo_' + L], piv(G['codo_' + L], rotEje(G['dir_' + L], g('prona_' + L) * s)));   // pronación: gira el antebrazo y la mano sobre su eje
       B['cadera_' + L] = M4.mul(B.pelvis, piv(G['cadera_' + L], M4.rotZ(g('cadera_' + L))));
       B['rodilla_' + L] = M4.mul(B['cadera_' + L], piv(G['rodilla_' + L], M4.rotZ(-g('rodilla_' + L))));
       B['tobillo_' + L] = M4.mul(B['rodilla_' + L], piv(G['tobillo_' + L], M4.rotZ(g('tobillo_' + L)))); }
@@ -177,7 +183,7 @@
     const p = G[nombre] || G.cabeza; return V.posicion(raiz, (id || 'persona') + '|' + hueso, desplaza ? add(p, desplaza) : p); } };
   V.modelos = V.modelos || {};
   V.modelos.persona = function (o = {}) {
-    MANGA = o.manga == null ? 0.42 : o.manga; REPOSO = REPOSOS.get(MANGA) || null; const R = reposo(); REPOSOS.set(MANGA, REPOSO);
+    MANGA = o.manga == null ? 0.42 : o.manga; PALMA = !!o.palma; const clR = MANGA + '|' + PALMA; REPOSO = REPOSOS.get(clR) || null; const R = reposo(); REPOSOS.set(clR, REPOSO);
     const id = o.id || 'persona', col = Object.assign({}, COLORES, o.colores || {}), t = o.t || 0;
     const P = Object.assign({}, V.poses.de_pie, { abrir: 8 }, typeof o.pose === 'string' ? V.poses[o.pose] : (o.pose || {}));
     // respiración: el pecho sube un poco
