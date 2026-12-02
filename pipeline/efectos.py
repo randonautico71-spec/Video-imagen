@@ -19,7 +19,7 @@ Se declaran en meta.json y se colocan por palabra (tiempos de voz-importar) o po
   pan        : -1 izquierda ... 1 derecha.
   modo       : variantes de algunos tipos (motor: paso | ralenti | arranque | interior).
 
-Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo choque | seco), mar, viento, lluvia, sirena, latido, tono_llamada, click,
+Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo choque | seco), mar, viento, lluvia, sirena, latido, tono_llamada, click, zumbido,
   pop (burbuja de papel que estalla, ~0,15 s), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
@@ -268,11 +268,33 @@ def tono_llamada(rng, dur=4.5, **_):
     return _norm(x) * _env(len(t), 0.01, 0.05)
 
 
+def zumbido(rng, dur=1.5, **_):
+    """Mosquito que pasa cerca del oido: aleteo de ~560 Hz (hembra de Aedes, 450-650 Hz) rico en armonicos, con jitter de
+    aleteo, efecto doppler (agudo al acercarse, grave al alejarse), volumen por distancia y paneo de izquierda a derecha."""
+    t = _t(dur); u = t / dur
+    dist = 0.25 + 3.0 * (u - 0.55) ** 2                                   # distancia relativa: minima hacia el 55 %
+    vrad = np.gradient(dist, t)                                           # velocidad radial (unidades/s) -> doppler
+    jit = _lp(rng.standard_normal(len(t)), 9, 1); jit = jit / (np.abs(jit).max() + 1e-9)
+    f0 = 560 * (1 - 0.09 * np.tanh(vrad / 2.0)) * (1 + 0.025 * jit + 0.012 * np.sin(2 * np.pi * 7.5 * t))
+    ph = _fase(f0); x = np.zeros(len(t))
+    for k, g in ((1, 1.0), (2, 0.55), (3, 0.42), (4, 0.25), (5, 0.18), (6, 0.1), (7, 0.07), (8, 0.04)):
+        x += g * np.sin(k * ph + rng.random() * 6.28)
+    x = _hp(x, 300) + 0.04 * _bp(rng.standard_normal(len(t)), 2500, 8000)   # siseo fino de las alas
+    amp = 1 / dist ** 1.25; amp = amp / amp.max()
+    trem = 1 + 0.18 * np.sin(2 * np.pi * 23 * t + 2 * np.sin(2 * np.pi * 3.1 * t))   # batido irregular
+    x = x * amp * trem * _env(len(t), 0.08, 0.25)
+    pan = np.clip(-0.9 + 1.8 * u + 0.15 * np.sin(2 * np.pi * 1.3 * t), -1, 1)          # pasa de izquierda a derecha
+    l, r = np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)
+    # retraso interaural (hasta 0,5 ms) para que el paso se sienta dentro de la cabeza
+    d = (pan * 0.0005 * SR).astype(int); idx = np.arange(len(t)); xl = x[np.clip(idx + np.maximum(d, 0), 0, len(t) - 1)]; xr = x[np.clip(idx - np.minimum(d, 0), 0, len(t) - 1)]
+    return _norm(np.stack([xl * l, xr * r], 1))
+
+
 TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por defecto)
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
-    'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12),
+    'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
     'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12)}
 
 
