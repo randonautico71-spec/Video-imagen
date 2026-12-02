@@ -6,6 +6,8 @@
          translúcida, estantería con libros, plantas y fotos enmarcadas de la pareja, reloj de pared con segundero, mesita y pedestal.
      V.salon.ciudad(esc, cam, t, o)     fondo 2D detrás del ventanal: ciudad nocturna con luces desenfocadas y paralaje, lluvia,
                                         gotas que resbalan y relámpagos (o.relampago 0..1). Dibujar ANTES de V.render.
+                                        o.hora (0..24): cielo de día, atardecer con sol o noche (sin lluvia salvo o.lluvia: true)
+     V.modelos.salon({ sinSofa, sinMesita, lamparaPos: [x, z] })   para amueblarlo de otra forma
      V.salon.luces(estado)              luces de punto para V.render({puntos}) según el estado de la historia ('calida', 'roja', 'fria', 'equilibrio')
      V.salon.reloj = { h, m, s }        hora del reloj de pared (se puede fijar; por defecto avanza con t)
    Todo se pinta una vez (texturas en caché); en cada fotograma solo cambian cortinas, reloj y luces. */
@@ -85,13 +87,13 @@
     for (const [x, z] of [[-0.42, -1.1], [-0.42, 1.1], [0.42, -1.1], [0.42, 1.1]]) h.push(nod({ malla: MA.cilindro(0.025, 0.018, 0.1, 10), pos: [x, 0.05, z], mat: madera('#2a1b10') }));
     return nod({ nombre: 'sofa', pos: [X1 - 0.55, 0, 0.4], hijos: h });
   }
-  function lampara(enc) {   // lámpara de pie: base, mástil y pantalla translúcida que brilla
+  function lampara(enc, P) {   // lámpara de pie: base, mástil y pantalla translúcida que brilla
     const h = [], met = { color: '#2a2724', esp: 0.8, dureza: 90 };
     h.push(nod({ malla: MA.cilindro(0.18, 0.2, 0.03, 30), pos: [0, 0.015, 0], mat: met }));
     h.push(nod({ malla: MA.cilindro(0.014, 0.014, 1.5, 12), pos: [0, 0.78, 0], mat: met }));
     h.push(nod({ malla: MA.cilindro(0.19, 0.27, 0.34, 40, false), pos: [0, 1.68, 0], mat: { color: '#f5dcae', emision: 0.25 + 0.75 * enc, esp: 0.05, envolver: 0.9, dobleCara: true, alfa: 0.96 } }));
     h.push(nod({ malla: MA.esfera(16), esc: 0.05, pos: [0, 1.62, 0], mat: { color: '#fff4d8', emision: enc, sinSombra: true } }));
-    return nod({ nombre: 'lampara', pos: [1.85, 0, Z0 + 0.75], hijos: h, sinSombra: false });
+    return nod({ nombre: 'lampara', pos: P ? [P[0], 0, P[1]] : [1.85, 0, Z0 + 0.75], hijos: h, sinSombra: false });
   }
   function reloj(t) {   // reloj de pared con segundero (en la pared del fondo, sobre la estantería no: a la derecha del ventanal)
     const h = [], hh = SAL.reloj || { h: 22 + Math.floor(t / 3600), m: 40 + Math.floor(t / 60) % 60, s: t % 60 }, P = [];
@@ -137,9 +139,10 @@
     if (o.soloSuelo) return nod({ hijos: [suelo] });
     if (!o.sinSuelo) h.push(suelo);
     h.push(nod({ nombre: 'alfombra', malla: MA.caja(2.9, 0.018, 2.0, 0.008), pos: [0, 0.009, 0.15], mat: { color: '#ffffff', mapa: alfombra(), esp: 0.02, dureza: 6, envolver: 0.6, borde: 0.35 } }));
-    h.push(...paredes(), estanteria(), sofa(t), lampara(o.lampara == null ? 1 : o.lampara), reloj(t), cortina(-1, t), cortina(1, t));
+    h.push(...paredes(), estanteria(), lampara(o.lampara == null ? 1 : o.lampara, o.lamparaPos), reloj(t), cortina(-1, t), cortina(1, t));
+    if (!o.sinSofa) h.push(sofa(t));
     // mesita baja junto al sofá con una taza
-    h.push(nod({ malla: MA.caja(0.55, 0.04, 0.55, 0.01), pos: [X1 - 1.45, 0.46, -1.15], mat: madera('#5b3a24') }), nod({ malla: MA.cilindro(0.018, 0.018, 0.44, 10), pos: [X1 - 1.45, 0.22, -1.15], mat: { color: '#1d1d1d', esp: 0.7 } }),
+    if (!o.sinMesita) h.push(nod({ malla: MA.caja(0.55, 0.04, 0.55, 0.01), pos: [X1 - 1.45, 0.46, -1.15], mat: madera('#5b3a24') }), nod({ malla: MA.cilindro(0.018, 0.018, 0.44, 10), pos: [X1 - 1.45, 0.22, -1.15], mat: { color: '#1d1d1d', esp: 0.7 } }),
       nod({ malla: MA.cilindro(0.04, 0.035, 0.09, 20), pos: [X1 - 1.4, 0.525, -1.1], mat: { color: '#e9e3d6', esp: 0.6, dureza: 80 } }));
     return nod({ nombre: 'salon', hijos: h });
   };
@@ -164,13 +167,32 @@
       return c; };
     return [capa(3, 0.35, 70, 0, '#0b1020'), capa(4, 0.5, 45, 60, '#0e1328'), capa(5, 0.7, 25, 140, '#121732')];
   }
+  function hornearDia(W, H) {   // los mismos edificios de día: fachadas claras, cristales que reflejan el cielo, sin luces
+    const capa = (sem, alto, n, col, vid) => { const c = document.createElement('canvas'); c.width = W * 2; c.height = H; const g = c.getContext('2d'), r = R(sem);
+      for (let i = 0; i < n; i++) { const x = r() * c.width, w = 40 + r() * 120, h = H * (0.15 + r() * alto); g.fillStyle = col; g.fillRect(x, H - h, w, h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x, H - h, 4, h);
+        for (let y = H - h + 8; y < H; y += 14) for (let xx = x + 6; xx < x + w - 6; xx += 12) if (r() < 0.6) { g.fillStyle = vid; g.fillRect(xx, y, 6, 8); } }
+      return c; };
+    return [capa(3, 0.35, 70, '#8a97ab', 'rgba(190,215,240,.8)'), capa(4, 0.5, 45, '#7a879c', 'rgba(170,200,235,.8)'), capa(5, 0.7, 25, '#6b778c', 'rgba(150,185,225,.85)')];
+  }
+  /* cielo por hora (o.hora 0..24, o null = noche lluviosa): mezcla día / atardecer / noche; o.lluvia (por defecto solo de noche sin hora) */
+  SAL.cieloHora = function (hora) { const k = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+    const atar = k(17, 19.3, hora) * (1 - k(20.2, 21.2, hora)), noche = k(20, 21.5, hora), dia = 1 - Math.max(atar, noche); return { dia, atar, noche }; };
   SAL.ciudad = function (esc, cam, t, o = {}) {
-    const x = esc.ctx, W = esc.W, H = esc.H; if (!CIU.capas || CIU.w !== W) { CIU.capas = hornearCiudad(W, H); CIU.w = W; }
-    const rumbo = Math.atan2(cam.pos[0] - cam.mira[0], cam.pos[2] - cam.mira[2]), rel = o.relampago || 0;
+    const x = esc.ctx, W = esc.W, H = esc.H; if (!CIU.capas || CIU.w !== W) { CIU.capas = hornearCiudad(W, H); CIU.dia = hornearDia(W, H); CIU.w = W; }
+    const rumbo = Math.atan2(cam.pos[0] - cam.mira[0], cam.pos[2] - cam.mira[2]), rel = o.relampago || 0, conHora = o.hora != null, C = conHora ? SAL.cieloHora(o.hora) : { dia: 0, atar: 0, noche: 1 };
     const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, `rgb(${10 + 120 * rel},${14 + 130 * rel},${32 + 150 * rel})`); gr.addColorStop(.7, '#1b1730'); gr.addColorStop(1, '#2a1c2c'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
-    CIU.capas.forEach((c, i) => { const par = (i + 1) * 0.35, off = ((rumbo * W * par + t * 4 * (i + 1)) % W + W) % W; x.globalAlpha = 0.75 + 0.1 * i; x.drawImage(c, -off, 0); x.drawImage(c, W * 2 - off, 0); });
+    if (conHora && C.noche < 1) { x.save(); x.globalAlpha = 1 - C.noche;
+      const g2 = x.createLinearGradient(0, 0, 0, H), mz = (a, b, u) => a.map((v, i) => Math.round(v + (b[i] - v) * u)), c3 = (a) => `rgb(${a.join(',')})`, u = C.atar / Math.max(1e-3, C.atar + C.dia);
+      g2.addColorStop(0, c3(mz([92, 150, 220], [58, 62, 125], u))); g2.addColorStop(0.55, c3(mz([170, 205, 235], [236, 128, 78], u))); g2.addColorStop(1, c3(mz([225, 236, 242], [255, 196, 120], u))); x.fillStyle = g2; x.fillRect(0, 0, W, H);
+      if (C.atar > 0.05) { const sx = W * (0.35 + 0.1 * Math.sin(rumbo)), sy = H * (0.5 + 0.15 * (o.hora - 18)), sr = 70 * esc.k, sg = x.createRadialGradient(sx, sy, 0, sx, sy, sr * 5);
+        sg.addColorStop(0, `rgba(255,236,190,${C.atar})`); sg.addColorStop(0.2, `rgba(255,190,110,${0.6 * C.atar})`); sg.addColorStop(1, 'rgba(255,150,80,0)'); x.fillStyle = sg; x.fillRect(sx - sr * 5, sy - sr * 5, sr * 10, sr * 10); }
+      x.restore(); }
+    CIU.capas.forEach((c, i) => { const par = (i + 1) * 0.35, off = ((rumbo * W * par + t * 4 * (i + 1)) % W + W) % W; x.globalAlpha = (0.75 + 0.1 * i) * C.noche; if (x.globalAlpha > 0.01) { x.drawImage(c, -off, 0); x.drawImage(c, W * 2 - off, 0); }
+      if (conHora && C.noche < 1) { const cd = CIU.dia[i]; x.globalAlpha = (1 - C.noche) * (0.85 + 0.05 * i); x.drawImage(cd, -off, 0); x.drawImage(cd, W * 2 - off, 0);
+        if (C.atar > 0.02) { x.globalAlpha = 0.55 * C.atar; x.globalCompositeOperation = 'multiply'; x.fillStyle = '#ff9a5c'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; } } });
     x.globalAlpha = 1;
     if (rel > 0) { x.fillStyle = `rgba(200,215,255,${0.35 * rel})`; x.fillRect(0, 0, W, H); }
+    if (o.lluvia === false || (conHora && !o.lluvia)) return;
     // lluvia: trazos finos inclinados y gotas que resbalan por el cristal
     const r = R(Math.floor(t * 30) + 1); x.strokeStyle = 'rgba(190,210,255,.22)'; x.lineWidth = 1.2 * esc.k; x.beginPath();
     for (let i = 0; i < 260; i++) { const px = r() * W, py = r() * H, l = (18 + r() * 40) * esc.k; x.moveTo(px, py); x.lineTo(px - l * 0.18, py + l); } x.stroke();

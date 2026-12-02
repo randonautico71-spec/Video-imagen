@@ -11,7 +11,7 @@
        cara:    { sonrisa: -1..1, boca: 0..1 (abierta, para hablar), cejas: -1..1 (tristes..sorprendidas),
                   parpadeo: 0..1 (si no se da, parpadea solo con t), mirada: [dx, dy] (-1..1) }
        t:       segundos (parpadeo automático y respiración)
-       manga:   largo de la manga de la camiseta (0,42 por defecto; 1 = hasta el codo)
+       manga:   largo de la manga de la camiseta (0,42 por defecto; 1 = hasta el codo; 2 = hasta la muñeca)
        extras:  (huesos, G, util) => [nodos] piezas que siguen al esqueleto (huesos: matrices por nombre en el espacio de la persona; G: articulaciones en reposo)
        mapas:   { zona: lienzo } textura por zona (piel, pelo, camiseta, pantalon, zapatos) con UV cilíndricas del cuerpo en reposo:
                 u = angulo desde el frente, simetrico (0 = delante, +X; 1 = espalda; sin costura), v = 0 en la coronilla .. 1 en las plantas (y = 0,86 .. -1,0).
@@ -77,7 +77,7 @@
     brazo_d: ['tronco', 'hombro_d', 'codo_d'], brazo_i: ['tronco', 'hombro_i', 'codo_i'], pierna_d: ['pelvis', 'cadera_d', 'rodilla_d', 'tobillo_d'], pierna_i: ['pelvis', 'cadera_i', 'rodilla_i', 'tobillo_i'] };
   // fronteras de la ropa como funciones (f = 0 en el borde): se usan para clasificar y para alinear los vértices del borde
   let MANGA = 0.42; const REPOSOS = new Map();   // largo de la manga (fracción del brazo; 1 = hasta el codo): una malla en reposo por cada largo
-  const manga = (p) => { const L = p[2] > 0 ? 'd' : 'i'; return segD(p, G['hombro_' + L], G['codo_' + L])[1] - MANGA; };
+  const manga = (p) => { const L = p[2] > 0 ? 'd' : 'i', h = segD(p, G['hombro_' + L], G['codo_' + L])[1]; return (h < 1 ? h : 1 + segD(p, G['codo_' + L], G['muneca_' + L])[1] + (segD(p, G['codo_' + L], G['muneca_' + L])[1] >= 1 ? 0.5 : 0)) - MANGA; };   // 0..1 brazo, 1..2 antebrazo, > 2 mano
   const cintura = (p) => p[1] - (0.045 + 0.02 * p[0]), cuelloC = (p) => p[1] - (0.437 + 0.05 * Math.max(0, p[0])), tobilloC = (p) => p[1] - (G.tobillo_d[1] + 0.035);
   const nacimiento = (p) => { const x = HC[0] + (p[0] - HC[0]) / HS, y = HC[1] + (p[1] - HC[1]) / HS; return Math.min(0.742 - y + 0.3 * Math.max(0, x - 0.04), x + 0.025); };
   function frontera(a, b, p) { const k = [a, b].sort().join('|');

@@ -241,14 +241,16 @@ precision mediump float; in vec2 vU; uniform sampler2D uMapa; uniform float uCor
     g.bindVertexArray(null); m.__n = m.idx.length; m.__tipo = m.idx instanceof Uint32Array ? g.UNSIGNED_INT : g.UNSIGNED_SHORT; return m;
   }
   function textura(R, lienzo) {
-    if (lienzo.__tex && lienzo.__texG === R.g) return lienzo.__tex;
+    if (lienzo.__tex && lienzo.__texG === R.g) {   // lienzo animado (pantallas): si cambió lienzo.version, se vuelve a subir
+      if (lienzo.version !== lienzo.__texV) { const g = R.g; lienzo.__texV = lienzo.version; g.bindTexture(g.TEXTURE_2D, lienzo.__tex); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lienzo); g.generateMipmap(g.TEXTURE_2D); }
+      return lienzo.__tex; }
     const g = R.g, t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lienzo); g.generateMipmap(g.TEXTURE_2D);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.REPEAT); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, lienzo.repetirV ? g.REPEAT : g.CLAMP_TO_EDGE);
     if (R.aniso) g.texParameterf(g.TEXTURE_2D, R.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    lienzo.__tex = t; lienzo.__texG = g; return t;
+    lienzo.__tex = t; lienzo.__texG = g; lienzo.__texV = lienzo.version; return t;
   }
   function mapaSombras(R, tam) {
     if (R.som && R.som.tam === tam) return R.som;
