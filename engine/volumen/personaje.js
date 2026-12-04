@@ -2,12 +2,13 @@
    inercia, dedos articulados y objetos en la mano.
      V.modelos.personaje({ quien: 'ella'|'el', pose, pos, rot, t, cara, manos: { d, i }, movil: 'd'|'i'|null, pantalla, vel, registro })
        quien:  'ella' = abrigo largo burdeos con faldón, cuello alto y pelo largo castaño en mechones;
+               'buzo' = neopreno entero con capucha y guantes (el equipo se cuelga con o.mas; ver buceo.js);
                'joven' = sudadera naranja con capucha caída, chándal gris con puños y calcetines;
                'el'   = camiseta blanca con chaqueta vaquera abierta (solapas) y pelo corto despeinado.
        manos:  por mano 'abierta' | 'tendida' (palma arriba) | 'puno' | 'agarre' (sujeta el móvil) | número 0..1 (cierre)
        movil:  mano que lo sujeta; pantalla: {color, brillo, mapa (lienzo animado: usa V.modelos.movilVivo)} · mando: mano con el mando de consola (pulsar 0..1)
        vel:    velocidad de giro del cuerpo (rad/s) para el retardo del pelo y del faldón (movimiento secundario)
-       sinRopa: solo el cuerpo (con materiales: {zona: {tipo:'rayosx'}} para rayos X) · apoyo/suelo: como persona
+       mas: (huesos, G, util) => [nodos] piezas propias que siguen al esqueleto · sinRopa: solo el cuerpo (con materiales: {zona: {tipo:'rayosx'}} para rayos X) · apoyo/suelo: como persona
        registro: objeto que se rellena con puntos del mundo { mano_d, mano_i, muneca_d, muneca_i, movil, pantalla, mando, cabeza, cara, pecho } y movilM (matriz del móvil en el mundo) (solo giro en Y) · sinPulgar: 'd'|'i' quita ese pulgar (para animarlo aparte)
    Convenio del motor: la persona mira a +X y Z es el lado. Todo en metros (mide ~1,72). */
 (function (VE) {
@@ -16,6 +17,7 @@
   const R = (s) => { let x = s >>> 0; return () => { x = (x + 0x6D2B79F5) >>> 0; let t = x; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
   const ROPA = {
     ella: { piel: '#eec0a0', pelo: '#3b2216', camiseta: '#8e1f2c', pantalon: '#26232b', zapatos: '#1b1517', cejas: '#2e1a12', boca: '#9a3b3b', colorete: '#ff8f8f' },
+    buzo: { piel: '#2a2e36', pelo: '#1c1f25', camiseta: '#1d222b', pantalon: '#1d222b', zapatos: '#15181d', cejas: '#111', boca: '#3a2a2a', colorete: '#2a2e36' },
     joven: { piel: '#e3b08e', pelo: '#2a1c14', camiseta: '#e8762d', pantalon: '#575b63', zapatos: '#ece8df', cejas: '#24170f', boca: '#8a3e34', colorete: '#f39a86' },
     el: { piel: '#d9a882', pelo: '#1d140f', camiseta: '#2f5f95', pantalon: '#2a2d36', zapatos: '#e9e5dc', cejas: '#1d130d', boca: '#7a3a30', colorete: '#f08a7a' } };
   const oscuro = (hex, k) => { const n = parseInt(hex.slice(1), 16); return '#' + [16, 8, 0].map(s => Math.round(((n >> s) & 255) * k).toString(16).padStart(2, '0')).join(''); };
@@ -95,14 +97,15 @@
     const manos = Object.assign({ d: 'abierta', i: 'abierta' }, o.manos || {});
     const cierre = (m) => typeof m === 'number' ? m : m === 'puno' ? 1 : m === 'agarre' ? 0.62 : m === 'tendida' ? 0.15 : 0.12;
     const reg = o.registro || null, loc = {}; if (reg) { for (const k in reg) delete reg[k]; }
-    const raiz = V.modelos.persona({ id, palma: true, manga: o.manga || (quien === 'joven' ? 1.97 : 1.05), pose: o.pose, pos: o.pos, rot: o.rot, esc: o.esc, apoyo: o.apoyo || 'pies', suelo: o.suelo, t, cara: o.cara, colores: col, materiales: o.materiales,
+    const raiz = V.modelos.persona({ id, palma: true, manga: o.manga || (quien === 'joven' ? 1.97 : quien === 'buzo' ? 2.6 : 1.05), pose: o.pose, pos: o.pos, rot: o.rot, esc: o.esc, apoyo: o.apoyo || 'pies', suelo: o.suelo, t, cara: o.cara, colores: col, materiales: o.materiales,
       extras: (B, G) => { const h = [];
-        if (o.sinRopa) return [];   // solo el cuerpo (rayos X)
-        h.push(...(quien === 'ella' ? peloLargo(B.cuello, G, t, vel, id, col.pelo) : peloCorto(B.cuello, G, t, id, col.pelo)));
+        if (o.sinRopa) return o.mas ? o.mas(B, G, { M4, MA, add, t }) : [];   // solo el cuerpo (rayos X) y, si se dan, piezas propias (órganos)
+        if (quien !== 'buzo') h.push(...(quien === 'ella' ? peloLargo(B.cuello, G, t, vel, id, col.pelo) : peloCorto(B.cuello, G, t, id, col.pelo)));
         if (quien === 'joven') for (const L of ['d', 'i']) h.push(V.nodo({ malla: MA.toro(0.052, 0.016, 24, 8), m: M4.mul(B['rodilla_' + L], M4.tras(...add(G['tobillo_' + L], [0, 0.06, 0]))), mat: telaMat(oscuro(col.pantalon, 0.85)) }));   // puño del chándal
         if (quien === 'ella') h.push(...faldon(B, t, vel, id, col.camiseta));
-        h.push(...torso(B, G, quien, id, col.camiseta));
+        if (quien !== 'buzo') h.push(...torso(B, G, quien, id, col.camiseta));
         for (const L of ['d', 'i']) { const W = G['muneca_' + L], E2 = G['codo_' + L], mm = quien !== 'el' ? { mapa: lana(), repetir: [3, 2] } : { mapa: vaquero(), repetir: [3, 2] };   // mangas largas hasta la muñeca
+          if (quien === 'buzo') continue;
           if (quien === 'joven') { h.push(V.nodo({ malla: MA.toro(0.044, 0.012, 24, 8), m: M4.mul(B['codo_' + L], M4.mul(M4.tras(...add(W, G['dir_' + L], -0.012)), M4.base(G['dir_' + L], [1, 0, 0]))), mat: telaMat(oscuro(col.camiseta, 0.85), mm) })); continue; }   // manga del propio cuerpo: solo el puño
           const S2 = G['hombro_' + L]; const ccol = oscuro(col.camiseta, 0.78); void ccol; h.push(V.nodo({ malla: MA.esfera(24), m: M4.mul(B['hombro_' + L], M4.mul(M4.tras(S2[0] - 0.01, S2[1] + 0.006, S2[2] * 0.96), M4.esc(0.066, 0.058, 0.07))), mat: telaMat(oscuro(col.camiseta, 0.8), mm) }));   // hombrera
           h.push(V.nodo({ malla: MA.tubo([M4.ap(B['hombro_' + L], add(S2, G['dir_' + L], 0.05)), M4.ap(B['hombro_' + L], add(S2, G['dir_' + L], 0.17)), M4.ap(B['hombro_' + L], add(E2, G['dir_' + L], 0.0))], (q) => 0.06 - 0.008 * q, 14, { dinamica: `brazo${L}|${id}` }), mat: telaMat(oscuro(col.camiseta, 0.8), mm) }));
@@ -114,7 +117,8 @@
           const pa = o.pantalla || {}; h.push(V.nodo({ m, hijos: [pa.mapa && V.modelos.movilVivo ? V.modelos.movilVivo({ pantalla: pa.mapa, brillo: pa.brillo }) : V.modelos.movil({ brillo: pa.brillo == null ? 1 : pa.brillo, color: pa.color || '#bcd4ff' })] })); loc.movil = M4.ap(m, [0, 0, 0]); loc.pantalla = M4.ap(m, [0, 0, 0.03]); if (reg) reg.movilM = m; }
         if (o.mando && V.modelos.mando) { const L = o.mando, W = G['muneca_' + L], dir = G['dir_' + L], p = add(W, dir, 0.09);   // mando de consola en esa mano
           const m = M4.mul(B['codo_' + L], M4.mul(M4.tras(p[0] + 0.03, p[1], p[2]), M4.mul(M4.rotZ(PI / 2), M4.rotY(L === 'd' ? -PI / 2 : PI / 2)))); h.push(V.nodo({ m, hijos: [V.modelos.mando({ pulsar: o.pulsar || 0 })] })); loc.mando = M4.ap(m, [0, 0, 0]); }
-        if (reg) { for (const L of ['d', 'i']) { loc['mano_' + L] = M4.ap(B['codo_' + L], add(G['muneca_' + L], G['dir_' + L], 0.08)); loc['muneca_' + L] = M4.ap(B['codo_' + L], G['muneca_' + L]); } loc.cabeza = M4.ap(B.cuello, add(G.cuelloJ, [0, 0.3, 0])); loc.pecho = M4.ap(B.tronco, [0.04, 0.3, 0]); loc.cara = M4.ap(B.cuello, add(G.cuelloJ, [0.1, 0.19, 0])); }
+        if (o.mas) h.push(...o.mas(B, G, { M4, MA, add, t }));   // equipo o piezas propias que siguen al esqueleto
+        if (reg) { for (const L of ['d', 'i']) { loc['mano_' + L] = M4.ap(B['codo_' + L], add(G['muneca_' + L], G['dir_' + L], 0.08)); loc['muneca_' + L] = M4.ap(B['codo_' + L], G['muneca_' + L]); } loc.cabeza = M4.ap(B.cuello, add(G.cuelloJ, [0, 0.3, 0])); loc.pecho = M4.ap(B.tronco, [0.04, 0.3, 0]); loc.boca = M4.ap(B.cuello, add(G.cabeza, [0.12, -0.075, 0])); loc.trasero = M4.ap(B.pelvis, [-0.15, -0.06, 0]); loc.tripa = M4.ap(B.tronco, [0.08, 0.08, 0]); loc.cara = M4.ap(B.cuello, add(G.cuelloJ, [0.1, 0.19, 0])); }
         return h; } });
     // registro: puntos en el mundo (manos, muñecas, móvil, cabeza) para anclar grafismos 2D con V.proyectar
     if (reg) { const r = (o.rot || [0, 0, 0])[1], c = Math.cos(r), s = Math.sin(r), P = raiz.pos, e = typeof o.esc === 'number' ? o.esc : 1;
