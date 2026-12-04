@@ -36,22 +36,23 @@ function crearPlan(T) {
     const persigue = (A, atras, arriba, lado, fov, adelante = 1.6, bajaMira = 0.2) => look(add(A.p, add(mul(A.fw, -atras), add([0, arriba, 0], mul(A.rt, lado)))), add(A.p, add(mul(A.fw, adelante), [0, -bajaMira, 0])), fov);
     let n = 0;
     if (G < 2.0) { n = 1; const a = G / 2; Object.assign(P, persigue(Y, 0.58 + 0.06 * a, 0.12 + 0.03 * a, 0.1 - 0.03 * a, 50, 1.2, 0.15)); P.ovalos = [ovT(Y, 0.55)]; }
-    else if (G < b[1]) { n = 2; const a = sm(0, 1, (G - 2) / (b[1] - 2)); Object.assign(P, persigue(Y, mix(0.64, 2.4, a), mix(0.15, 1.2, a), mix(0.07, 1.05, a), mix(50, 52, a), mix(1.2, 1.6, a), mix(0.15, 0.5, a))); P.ovalos = [ovT(Y, 0.6)]; }
-    else if (G < 9.46) { n = 3; const a = (G - b[1]) / (9.46 - b[1]); Object.assign(P, look(add(Y.p, [mix(-1.4, -1.0, a), 0.35 + 0.1 * a, mix(2.6, 2.2, a)]), add(Y.p, [6, -1.0, -1.2]), 44)); P.ovalos = [ovT(Y, 0.6)]; Y.marca = 1; P.aviones.push(aterriza(G)); }
+    else if (G < b[1]) { n = 2; const a = sm(0, 1, (G - 2) / (b[1] - 2)); Object.assign(P, persigue(Y, mix(0.64, 2.6, a), mix(0.15, 1.1, a), mix(0.07, 1.3, a), mix(50, 50, a), mix(1.2, 0.35, a), mix(0.15, 0.25, a))); P.ovalos = [ovT(Y, 0.6)]; }
+    else if (G < 9.46) { n = 3; const a = (G - b[1]) / (9.46 - b[1]), Dx = E.PISTA.x - Y.p[0], Dz = E.PISTA.z0 + 5 - Y.p[2], Dl = Math.hypot(Dx, Dz), D = [Dx / Dl, 0, Dz / Dl], lat = [-D[2], 0, D[0]];
+      Object.assign(P, look(add(Y.p, add(mul(D, -mix(2.2, 1.9, a)), add(mul(lat, mix(0.22, 0.12, a)), [0, 0.3, 0]))), add(Y.p, add(add(mul(D, 30), mul(lat, -2.2)), [0, -2.6, 0])), 42)); P.ovalos = [ovT(Y, 0.5)]; Y.marca = 1; P.aviones.push(aterriza(G)); }
     else if (G < b[2]) { n = 4; const a = (G - 9.46) / (b[2] - 9.46); Object.assign(P, look([OC[0] + 78 - 6 * a, 128 - 6 * a, OC[2] + 4], [OC[0] - 4, 21, OC[2]], 54)); P.ovalos = [ovT(Y, 1)]; Y.marca = 1; P.aviones = [Y]; }
-    else if (G < b[3]) { n = 5; const a = sm(0, 1, (G - b[2]) / (b[3] - b[2])); Object.assign(P, look([OC[0] + mix(62, 86, a), mix(36, 46, a), OC[2] + mix(88, 120, a)], [OC[0] - 2, 28, OC[2]], 50)); Y.marca = 1;
+    else if (G < b[3]) { n = 5; const a = sm(0, 1, (G - b[2]) / (b[3] - b[2])); Object.assign(P, look([OC[0] + mix(105, 150, a), mix(33, 41, a), OC[2] + mix(16, 28, a)], [OC[0], 27, OC[2]], 46)); Y.marca = 1;
       P.ovalos = P.aviones.map(A => ovT(A, A.tuyo ? 0.95 : 0.5 * sm(b[2] + 0.3, b[3] - 0.3, G))); P.aviones.forEach(A => { if (!A.tuyo) A.luces = sm(b[2] + 0.2, b[2] + 1.4, G); }); }
-    else if (G < 19.32) { n = 6; const a = (G - b[3]) / (19.32 - b[3]), an = 1.25 + 0.45 * a; Object.assign(P, look([OC[0] + 125 * Math.sin(an), 42, OC[2] + 125 * Math.cos(an)], [OC[0], 27.5, OC[2]], 40)); Y.marca = 1; P.ovalos = P.aviones.map(A => ovT(A, A.tuyo ? 0.95 : 0.5)); }
+    else if (G < 19.32) { n = 6; const a = (G - b[3]) / (19.32 - b[3]), be = mix(0.18, -0.22, a); Object.assign(P, look([OC[0] + 150 * Math.cos(be), 40, OC[2] + 150 * Math.sin(be)], [OC[0], 27.5, OC[2]], 46)); Y.marca = 1; P.ovalos = P.aviones.map(A => ovT(A, A.tuyo ? 0.95 : 0.5)); }
     else if (G < T.ventanilla) { n = 7; const a = (G - 19.32) / (T.ventanilla - 19.32); Object.assign(P, look([OC[0] + 150, 28.5 + 2 * a, OC[2] + 30 - 25 * a], [OC[0] + 20, 28.6, OC[2]], 34)); Y.marca = 1; P.ovalos = P.aviones.map(A => ovT(A, A.tuyo ? 0.95 : 0.5)); }
     else if (G < b[4]) { n = 8; const a = (G - T.ventanilla) / (b[4] - T.ventanilla), ojo = E.aMundo([1.72, 0.45, -8.5], Y), abajo = P.aviones[TUYO - 1]; { const p2 = E.aMundo([720, -305, mix(520, -160, a)], Y); Object.assign(abajo, E.marco(p2, Y.fw, 0.3)); }
       const mira = add(ojo, add(mul(Y.rt, 3), add(mul(Y.fw, 0.45 + 0.1 * a), mul(Y.up, -0.95))));
       Object.assign(P, look(ojo, mira, 58)); P.ventanilla = 1; Y.interior = true; Y.luces = 1; }
-    else if (G < 32.2) { n = 9; const a = (G - b[4]) / (32.2 - b[4]); Object.assign(P, look([OC[0] + 100 - 10 * a, 16 - 2 * a, OC[2] + 84], [OC[0] + 5, 27 - 3 * a, OC[2]], 46)); Y.marca = 1;
+    else if (G < 32.2) { n = 9; const a = (G - b[4]) / (32.2 - b[4]); Object.assign(P, look([OC[0] + mix(140, 132, a), mix(20, 18, a), OC[2] + mix(-18, -26, a)], [OC[0], 25, OC[2]], 46)); Y.marca = 1;
       P.ovalos = P.aviones.map(A => ovT(A, A.k === 0 ? 1 : (A.tuyo ? 0.75 : 0.38))); P.ovalos[0].col = [0.4, 1.8, 0.55]; }
-    else if (G < b[5]) { n = 10; const a = (G - 32.2) / (b[5] - 32.2); Object.assign(P, look([OC[0] + 112, 18 + 4 * a, OC[2] + 92 - 20 * a], [OC[0] + 50 + 30 * a, 20 - 4 * a, OC[2] - 10 * a], 54)); Y.marca = 1;
+    else if (G < b[5]) { n = 10; const a = (G - 32.2) / (b[5] - 32.2); Object.assign(P, look([OC[0] + mix(150, 160, a), mix(22, 24, a), OC[2] + mix(22, 36, a)], [OC[0] + 40 * a, mix(22, 18, a), OC[2] - 8 * a], 52)); Y.marca = 1;
       P.ovalos = P.aviones.filter(A => A.k > 0).map(A => ovT(A, A.tuyo ? 0.8 : 0.38)); }
     else if (G < 40.42) { n = 11; const a = (G - b[5]) / (40.42 - b[5]), cam = persigue(Y, 0.98 + 0.15 * a, 0.22, -0.16, 50); cam.pos[1] = Y.p[1] + 0.22 + (NIV(2) - Y.p[1]) * 0.1; Object.assign(P, cam); P.ovalos = [ovT(Y, 0.5)]; }
-    else if (G < b[6]) { n = 12; const a = (G - 40.42) / (b[6] - 40.42); Object.assign(P, look([OC[0] + 70, 22 + 3 * a, OC[2] + 90], [OC[0], 24, OC[2]], 48)); Y.marca = 1; P.ovalos = P.aviones.filter(A => A.k > 0).map(A => ovT(A, A.tuyo ? 0.8 : 0.38)); }
+    else if (G < b[6]) { n = 12; const a = (G - 40.42) / (b[6] - 40.42); Object.assign(P, look([OC[0] + mix(140, 150, a), mix(30, 33, a), OC[2] + mix(10, 20, a)], [OC[0], 23.5, OC[2]], 46)); Y.marca = 1; P.ovalos = P.aviones.filter(A => A.k > 0).map(A => ovT(A, A.tuyo ? 0.8 : 0.38)); }
     else { n = 13; const a = (G - b[6]) / (T.dur - b[6]), L0 = P.aviones[0]; Object.assign(P, look([E.PISTA.x + 0.38 - 0.05 * a, 0.26 + 0.03 * a, E.PISTA.z0 + 0.6 - 0.3 * a], add(L3(L0.p, [E.PISTA.x, -0.6, E.PISTA.z0 - 9], 0.55), [0, 0.0, 0]), 56)); }
     P.n = n; return P;
   }
