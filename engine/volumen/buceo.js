@@ -7,7 +7,7 @@
      B.superficie({ t, cam })      el espejo visto desde abajo: ventana de Snell (círculo brillante sobre la cámara, radio = prof · tan 48,6°),
                                    reflejo plateado alrededor y olas lentas que deforman la luz (lienzo animado)
      B.fondo({ t })                fondo marino: arena con ondas, rocas, algas que se mecen y cáusticas animadas
-     B.cabo({ placa })             cabo de descenso desde la boya, con cintas de color y la placa «30 m»
+     B.cabo({ x, z, placa, giroPlaca })   cabo de descenso desde la boya, con cintas de color y la placa «30 m» (giroPlaca: rad alrededor del cabo)
      B.peces({ t, centro, n, evita: [{pos, r}] })   banco de peces que nada en círculo y se aparta de lo que se acerca
      B.burbuja({ pos, r, t })      burbuja de gas translúcida (fresnel, brillos, tinte sutil); B.burbuja2D(esc, cam, pos, r, t) pinta el brillo e irisación
      B.radio(r0, d)                radio de una burbuja a la profundidad d si a 30 m tenía r0 (Boyle: V ∝ 4 / (1 + d/10))
@@ -99,8 +99,9 @@
       g.fillStyle = '#d23a2a'; g.font = '700 190px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('30 m', w / 2, h2 / 2 + 10);
       g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(40, 40, 12, 0, 7); g.fill(); g.beginPath(); g.arc(w - 40, 40, 12, 0, 7); g.fill(); });
     const yP = o.placa == null ? -30 : o.placa;
-    h.push(V.nodo({ malla: MA.caja(0.5, 0.31, 0.015, 0.01), pos: [X + 0.27, yP, Z], mat: { color: '#e6e2da', esp: 0.4 } }), V.nodo({ malla: MA.plano(0.48, 0.3, 1), pos: [X + 0.27, yP, Z + 0.009], rot: [PI / 2, 0, 0], mat: { color: '#ffffff', mapa: placa, esp: 0.3, emision: 0.25, envolver: 0.3 } }));
-    h.push(V.nodo({ malla: MA.cilindro(0.006, 0.006, 0.28, 6), pos: [X + 0.14, yP + 0.16, Z], rot: [0, 0, 1.0], mat: { color: '#444', esp: 0.8 } }));
+    h.push(V.nodo({ pos: [X, yP, Z], rot: [0, o.giroPlaca || 0, 0], hijos: [   // placa colgada del cabo; giroPlaca la orienta hacia la cámara (0 = mira a +Z)
+      V.nodo({ malla: MA.caja(0.5, 0.31, 0.015, 0.01), pos: [0.27, 0, 0], mat: { color: '#e6e2da', esp: 0.4 } }), V.nodo({ malla: MA.plano(0.48, 0.3, 1), pos: [0.27, 0, 0.009], rot: [PI / 2, 0, 0], mat: { color: '#ffffff', mapa: placa, esp: 0.3, emision: 0.25, envolver: 0.3 } }),
+      V.nodo({ malla: MA.cilindro(0.006, 0.006, 0.28, 6), pos: [0.14, 0.16, 0], rot: [0, 0, 1.0], mat: { color: '#444', esp: 0.8 } })] }));
     return V.nodo({ nombre: 'cabo', hijos: h });
   };
   // ---------------------------------------------------------------- banco de peces
