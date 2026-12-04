@@ -15,12 +15,13 @@ Se declaran en meta.json y se colocan por palabra (tiempos de voz-importar) o po
   t          : segundo absoluto (en lugar de palabra).
   desfase    : segundos que se suman al instante (negativo = antes).
   dur        : duracion en s (cada tipo tiene la suya por defecto).
-  vol        : dB respecto al nivel medio de la VOZ (cada tipo tiene uno por defecto, siempre por debajo de la voz).
+  vol        : dB respecto al nivel medio de la VOZ (cada tipo tiene uno por defecto, siempre por debajo de la voz);
+               un valor entre 0 y 1 es un factor lineal sobre el nivel propio del efecto (0.6 = 4,4 dB por debajo de su nivel).
   pan        : -1 izquierda ... 1 derecha.
   modo       : variantes de algunos tipos (motor: paso | ralenti | arranque | interior).
 
 Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo choque | seco), mar, viento, lluvia, sirena, latido, tono_llamada, click, zumbido,
-  pop (burbuja de papel que estalla, ~0,15 s), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto).
+  pop (burbuja de papel que estalla, ~0,15 s), burbuja (glups bajo el agua; "grave": true = burbujas grandes y lentas), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
 from pathlib import Path
@@ -217,6 +218,27 @@ def pop(rng, dur=0.15, **_):
     return _norm(chasquido * 0.9 + aire * 0.7 + papel) * _env(len(t), 0.0005, dur * 0.6)
 
 
+def burbuja(rng, dur=1.2, grave=False, **_):
+    """Burbujas bajo el agua: «glups» resonantes (frecuencia de Minnaert: cuanto mayor la burbuja, mas grave) que suben
+    de tono al despegarse, agrupados al principio y espaciandose, sobre un rumor sordo de agua (paso bajo).
+    grave=True: menos burbujas, mas grandes y lentas (un gas que se queda y se expande)."""
+    t = _t(dur); n = len(t); x = np.zeros(n)
+    k = int(dur * (4 if grave else 11)) + 2
+    for j in range(k):
+        t0 = dur * 0.75 * (rng.beta(1.2, 2.4) if j else 0.0)
+        f0 = rng.uniform(110, 240) if grave else rng.uniform(320, 950)
+        L = rng.uniform(0.14, 0.3) if grave else rng.uniform(0.035, 0.11)
+        if j == 0: f0, L = f0 * 0.7, L * 1.6                       # el primer glup, el mas grande
+        i0 = int(t0 * SR); m = min(n - i0, int(L * SR))
+        if m <= 8: continue
+        tau = np.arange(m) / SR
+        f = f0 * (1 + (0.9 if grave else 1.6) * tau / L)              # sube de tono al despegarse
+        a = np.sin(np.pi * np.minimum(tau / 0.004, 1) / 2) * np.exp(-tau / (L / 3)) * rng.uniform(0.5, 1.0)
+        x[i0:i0 + m] += np.sin(_fase(f)) * a
+    rumor = _lp(_ruido(rng, dur), 160 if grave else 320) * (0.09 if grave else 0.14)
+    return _norm(_lp(x, 2600 if grave else 4200) + rumor) * _env(n, 0.01, dur * 0.35)
+
+
 def mar(rng, dur=8.0, **_):
     """Olas: ruido rosa filtrado con oleadas cada ~5-7 s (estereo decorrelado)."""
     t = _t(dur); out = []
@@ -295,7 +317,7 @@ TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por d
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
     'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
-    'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12)}
+    'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
@@ -342,6 +364,7 @@ def pista(efectos, palabras, duracion, ref_rms, semilla=1):
         x = sintetizar(ef['tipo'], rng, ef.get('dur'), **op)
         rms = np.sqrt((x ** 2).mean()) or 1.0
         vol = float(ef.get('vol', TIPOS[ef['tipo']][2]))
+        if 0 < vol <= 1: vol = TIPOS[ef['tipo']][2] + 20 * np.log10(vol)   # 0..1 = factor lineal sobre el nivel propio del efecto (0,6 = 4,4 dB menos)
         x = x * (ref_rms * 10 ** (vol / 20) / rms)
         t0 = instante(ef, palabras); i = int(t0 * SR)
         if i < n: out[i:i + len(x)] += x[:n - i]
@@ -371,9 +394,10 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--demo', metavar='SALIDA.wav', help='escribe todos los efectos seguidos para oirlos')
     ap.add_argument('--tipo', help='escribe un solo efecto'); ap.add_argument('--dur', type=float); ap.add_argument('--modo')
+    ap.add_argument('--grave', action='store_true', help='variante grave (burbuja)')
     ap.add_argument('salida', nargs='?')
     a = ap.parse_args()
     if a.demo: demo(a.demo)
     elif a.tipo and a.salida:
-        guardar(_norm(sintetizar(a.tipo, np.random.default_rng(1), a.dur, **({'modo': a.modo} if a.modo else {})), 0.8), a.salida)
+        guardar(_norm(sintetizar(a.tipo, np.random.default_rng(1), a.dur, **({'modo': a.modo} if a.modo else {}), **({'grave': True} if a.grave else {})), 0.8), a.salida)
     else: ap.print_help()
