@@ -137,7 +137,7 @@
     g.fillStyle = '#8affc4'; g.font = '700 150px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(e.m), w / 2, h / 2 + 4);
     g.font = '600 40px Fredoka, sans-serif'; g.fillText('m', w * 0.86, h * 0.8); g.fillStyle = 'rgba(138,255,196,.5)'; g.fillRect(20, 20, 60, 10); g.fillRect(w - 80, 20, 60, 10); });
   Bz.equipo = function (o = {}) {
-    const t = o.t || 0, patada = o.patada == null ? 1 : o.patada, prof = o.prof == null ? 30 : o.prof, colAleta = o.aletas || '#19c3c9', colBot = o.botella || '#f2b51b';
+    const t = o.t || 0, patada = o.patada == null ? 1 : o.patada, prof = o.prof == null ? 30 : o.prof, colAleta = typeof o.aletas === 'string' ? o.aletas : '#19c3c9', colBot = o.botella || '#f2b51b';
     return (B, G, U) => { const h = [], Bt = B.tronco, Bc = B.cuello, C = G.cabeza;
       const met = { color: colBot, esp: 1.4, dureza: 110, envolver: 0.15, borde: 0.3 }, neg = { color: '#15181d', esp: 0.6, dureza: 50, envolver: 0.3 }, goma = { color: '#22262d', esp: 0.4, dureza: 30, envolver: 0.4 };
       // chaleco (BCD) y botella a la espalda
@@ -156,7 +156,7 @@
       h.push(V.nodo({ malla: MA.esfera(24), m: M4.mul(Bc, M4.mul(M4.tras(...add(C, [0.137, 0.032, 0])), M4.esc(0.012, 0.03, 0.072))), mat: { color: '#bfefff', alfa: 0.55, esp: 2.4, dureza: 180, envolver: 0, borde: 0.8, emision: 0.05 } }));
       h.push(V.nodo({ malla: MA.toro(0.112, 0.01, 40, 8), m: M4.mul(Bc, M4.mul(M4.tras(...add(C, [0.0, 0.04, 0])), M4.mul(M4.rotZ(-0.25), M4.esc(1.02, 1, 1.05)))), mat: goma }));
       // aletas: palas largas desde el empeine, que se doblan con la patada
-      for (const L of ['d', 'i']) { const A = G['tobillo_' + L], s = L === 'd' ? 1 : -1, ph = Math.sin(t * 3.2 + (s > 0 ? 0 : PI)) * patada;
+      if (o.aletas !== false) for (const L of ['d', 'i']) { const A = G['tobillo_' + L], s = L === 'd' ? 1 : -1, ph = Math.sin(t * 3.2 + (s > 0 ? 0 : PI)) * patada;
         h.push(V.nodo({ malla: MA.parametrica(12, 6, (u, v) => { const lx = A[0] + 0.02 + u * 0.56, ancho = 0.07 + 0.045 * u, curva = -0.03 * Math.sin(v * PI) - ph * 0.22 * u * u;
             return [lx, A[1] - 0.07 + curva, A[2] + (v - 0.5) * 2 * ancho]; }, { dinamica: 'aleta' + L + o.id, abierta: true }), m: B['tobillo_' + L], mat: { color: colAleta, esp: 0.9, dureza: 60, envolver: 0.5, dobleCara: true, borde: 0.6, emision: 0.18 } })); }
       // ordenador de buceo en la muñeca izquierda (pantalla legible con la profundidad)
