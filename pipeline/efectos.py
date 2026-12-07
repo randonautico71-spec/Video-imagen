@@ -15,11 +15,13 @@ Se declaran en meta.json y se colocan por palabra (tiempos de voz-importar) o po
   t          : segundo absoluto (en lugar de palabra).
   desfase    : segundos que se suman al instante (negativo = antes).
   dur        : duracion en s (cada tipo tiene la suya por defecto).
-  vol        : dB respecto al nivel medio de la VOZ (cada tipo tiene uno por defecto, siempre por debajo de la voz).
+  vol        : dB respecto al nivel medio de la VOZ (cada tipo tiene uno por defecto, siempre por debajo de la voz);
+               un valor entre 0 y 1 es un factor lineal sobre el nivel propio del efecto (0.6 = 4,4 dB por debajo de su nivel).
   pan        : -1 izquierda ... 1 derecha.
   modo       : variantes de algunos tipos (motor: paso | ralenti | arranque | interior).
 
-Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe, mar, viento, lluvia, sirena, latido, tono_llamada, click.
+Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo choque | seco), mar, viento, lluvia, sirena, latido, tono_llamada, click, zumbido,
+  pop (burbuja de papel que estalla, ~0,15 s), burbuja (glups bajo el agua; "grave": true = burbujas grandes y lentas), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
 from pathlib import Path
@@ -169,15 +171,72 @@ def pasos(rng, dur=3.0, ritmo=1.9, **_):
     return out
 
 
-def golpe(rng, dur=1.8, **_):
-    """Choque de coches: boom grave + chapa (parciales inarmonicos) + cristales."""
+def golpe(rng, dur=1.8, modo='choque', **_):
+    """Choque de coches: boom grave + chapa (parciales inarmonicos) + cristales.
+    modo 'seco': toque seco y sordo de un dedo que se detiene sobre el cristal de un movil (~0,3 s)."""
     t = _t(dur)
+    if modo == 'seco':
+        cuerpo = np.sin(2 * np.pi * (95 + 70 * np.exp(-t / 0.012)) * t) * np.exp(-t / 0.035)
+        tap = _bp(_ruido(rng, dur), 900, 4500) * np.exp(-t / 0.006)
+        vidrio = sum(np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) * np.exp(-t / 0.02) * a for f, a in ((1850, .12), (3170, .08)))
+        return _norm(cuerpo * 1.0 + tap * 0.55 + vidrio) * _env(len(t), 0.0008, min(dur, 0.25))
     boom = np.sin(2 * np.pi * (45 + 60 * np.exp(-t / 0.05)) * t) * np.exp(-t / 0.25)
     chapa = sum(np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) * np.exp(-t / dt) * a
                 for f, dt, a in ((523, .35, .5), (811, .28, .4), (1297, .2, .35), (1913, .15, .3), (2671, .12, .25)))
     ruido = _bp(_ruido(rng, dur), 300, 8000) * np.exp(-t / 0.18)
     cristal = _hp(_ruido(rng, dur), 5000) * (np.exp(-np.maximum(t - 0.08, 0) / 0.3) * (t > 0.08)) * 0.4
     return _norm(boom * 1.2 + chapa * 0.6 + ruido * 0.8 + cristal)
+
+
+def roce(rng, dur=0.35, veces=None, desliz=0.28, **_):
+    """Roce de la yema del dedo sobre el cristal de un movil al deslizar (scroll).
+    Cada deslizamiento: friccion de piel sobre vidrio (ruido filtrado cuya intensidad y brillo siguen la velocidad del dedo,
+    que sube y baja en campana), un leve chirrido agudo que tiembla y el toque blando al apoyar la yema.
+    veces: lista de segundos (desde el inicio del efecto) en que empieza cada deslizamiento; sin ella, uno al principio."""
+    n = _n(dur); out = np.zeros(n); veces = [0.0] if not veces else [float(v) for v in veces]
+    for k, v0 in enumerate(veces):
+        d = desliz * rng.uniform(.85, 1.15); t = _t(d); u = t / d
+        vel = np.sin(np.pi * np.clip(u, 0, 1)) ** 1.5                       # velocidad del dedo (campana)
+        base = _ruido(rng, d)
+        friccion = _bp(base, 700, 3800) * 0.6 + _bp(base, 3800, 9000) * 0.25 * vel
+        rugo = 1 + 0.35 * _lp(_ruido(rng, d), 60)                           # textura irregular de la piel
+        f0 = 2400 + 900 * vel + rng.uniform(-150, 150)
+        chirrido = np.sin(_fase(f0 + 120 * np.sin(2 * np.pi * 37 * t))) * 0.05 * vel ** 2
+        apoyo = _bp(_ruido(rng, d), 150, 900) * np.exp(-t / 0.012) * 0.35
+        x = (friccion * rugo * vel + chirrido + apoyo) * rng.uniform(.8, 1.0)
+        out += _en(x * np.hanning(len(x)) ** .2, v0, n)
+    return _norm(out)
+
+
+def pop(rng, dur=0.15, **_):
+    """Pop de una burbuja de papel que estalla: chasquido seco de papel (ruido brillante muy corto), un golpe sordo
+    de aire con caida rapida de tono y un leve crujido de papel que se rasga al final. Corto (~0,15 s)."""
+    t = _t(dur)
+    chasquido = _bp(_ruido(rng, dur), 1800, 9000) * np.exp(-t / 0.004)
+    aire = np.sin(_fase(260 * np.exp(-t / 0.018) + 90)) * np.exp(-t / 0.03)
+    papel = _bp(_ruido(rng, dur), 2500, 7000) * (np.abs(_lp(_ruido(rng, dur), 400)) > 0.9) * np.exp(-np.maximum(t - 0.01, 0) / 0.04) * (t > 0.01) * 0.6
+    return _norm(chasquido * 0.9 + aire * 0.7 + papel) * _env(len(t), 0.0005, dur * 0.6)
+
+
+def burbuja(rng, dur=1.2, grave=False, **_):
+    """Burbujas bajo el agua: «glups» resonantes (frecuencia de Minnaert: cuanto mayor la burbuja, mas grave) que suben
+    de tono al despegarse, agrupados al principio y espaciandose, sobre un rumor sordo de agua (paso bajo).
+    grave=True: menos burbujas, mas grandes y lentas (un gas que se queda y se expande)."""
+    t = _t(dur); n = len(t); x = np.zeros(n)
+    k = int(dur * (4 if grave else 11)) + 2
+    for j in range(k):
+        t0 = dur * 0.75 * (rng.beta(1.2, 2.4) if j else 0.0)
+        f0 = rng.uniform(110, 240) if grave else rng.uniform(320, 950)
+        L = rng.uniform(0.14, 0.3) if grave else rng.uniform(0.035, 0.11)
+        if j == 0: f0, L = f0 * 0.7, L * 1.6                       # el primer glup, el mas grande
+        i0 = int(t0 * SR); m = min(n - i0, int(L * SR))
+        if m <= 8: continue
+        tau = np.arange(m) / SR
+        f = f0 * (1 + (0.9 if grave else 1.6) * tau / L)              # sube de tono al despegarse
+        a = np.sin(np.pi * np.minimum(tau / 0.004, 1) / 2) * np.exp(-tau / (L / 3)) * rng.uniform(0.5, 1.0)
+        x[i0:i0 + m] += np.sin(_fase(f)) * a
+    rumor = _lp(_ruido(rng, dur), 160 if grave else 320) * (0.09 if grave else 0.14)
+    return _norm(_lp(x, 2600 if grave else 4200) + rumor) * _env(n, 0.01, dur * 0.35)
 
 
 def mar(rng, dur=8.0, **_):
@@ -231,11 +290,34 @@ def tono_llamada(rng, dur=4.5, **_):
     return _norm(x) * _env(len(t), 0.01, 0.05)
 
 
+def zumbido(rng, dur=1.5, **_):
+    """Mosquito que pasa cerca del oido: aleteo de ~560 Hz (hembra de Aedes, 450-650 Hz) rico en armonicos, con jitter de
+    aleteo, efecto doppler (agudo al acercarse, grave al alejarse), volumen por distancia y paneo de izquierda a derecha."""
+    t = _t(dur); u = t / dur
+    dist = 0.25 + 3.0 * (u - 0.55) ** 2                                   # distancia relativa: minima hacia el 55 %
+    vrad = np.gradient(dist, t)                                           # velocidad radial (unidades/s) -> doppler
+    jit = _lp(rng.standard_normal(len(t)), 9, 1); jit = jit / (np.abs(jit).max() + 1e-9)
+    f0 = 560 * (1 - 0.09 * np.tanh(vrad / 2.0)) * (1 + 0.025 * jit + 0.012 * np.sin(2 * np.pi * 7.5 * t))
+    ph = _fase(f0); x = np.zeros(len(t))
+    for k, g in ((1, 1.0), (2, 0.55), (3, 0.42), (4, 0.25), (5, 0.18), (6, 0.1), (7, 0.07), (8, 0.04)):
+        x += g * np.sin(k * ph + rng.random() * 6.28)
+    x = _hp(x, 300) + 0.04 * _bp(rng.standard_normal(len(t)), 2500, 8000)   # siseo fino de las alas
+    amp = 1 / dist ** 1.25; amp = amp / amp.max()
+    trem = 1 + 0.18 * np.sin(2 * np.pi * 23 * t + 2 * np.sin(2 * np.pi * 3.1 * t))   # batido irregular
+    x = x * amp * trem * _env(len(t), 0.08, 0.25)
+    pan = np.clip(-0.9 + 1.8 * u + 0.15 * np.sin(2 * np.pi * 1.3 * t), -1, 1)          # pasa de izquierda a derecha
+    l, r = np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)
+    # retraso interaural (hasta 0,5 ms) para que el paso se sienta dentro de la cabeza
+    d = (pan * 0.0005 * SR).astype(int); idx = np.arange(len(t)); xl = x[np.clip(idx + np.maximum(d, 0), 0, len(t) - 1)]; xr = x[np.clip(idx - np.minimum(d, 0), 0, len(t) - 1)]
+    return _norm(np.stack([xl * l, xr * r], 1))
+
+
 TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por defecto)
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
-    'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12)}
+    'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
+    'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
@@ -282,6 +364,7 @@ def pista(efectos, palabras, duracion, ref_rms, semilla=1):
         x = sintetizar(ef['tipo'], rng, ef.get('dur'), **op)
         rms = np.sqrt((x ** 2).mean()) or 1.0
         vol = float(ef.get('vol', TIPOS[ef['tipo']][2]))
+        if 0 < vol <= 1: vol = TIPOS[ef['tipo']][2] + 20 * np.log10(vol)   # 0..1 = factor lineal sobre el nivel propio del efecto (0,6 = 4,4 dB menos)
         x = x * (ref_rms * 10 ** (vol / 20) / rms)
         t0 = instante(ef, palabras); i = int(t0 * SR)
         if i < n: out[i:i + len(x)] += x[:n - i]
@@ -311,9 +394,10 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--demo', metavar='SALIDA.wav', help='escribe todos los efectos seguidos para oirlos')
     ap.add_argument('--tipo', help='escribe un solo efecto'); ap.add_argument('--dur', type=float); ap.add_argument('--modo')
+    ap.add_argument('--grave', action='store_true', help='variante grave (burbuja)')
     ap.add_argument('salida', nargs='?')
     a = ap.parse_args()
     if a.demo: demo(a.demo)
     elif a.tipo and a.salida:
-        guardar(_norm(sintetizar(a.tipo, np.random.default_rng(1), a.dur, **({'modo': a.modo} if a.modo else {})), 0.8), a.salida)
+        guardar(_norm(sintetizar(a.tipo, np.random.default_rng(1), a.dur, **({'modo': a.modo} if a.modo else {}), **({'grave': True} if a.grave else {})), 0.8), a.salida)
     else: ap.print_help()

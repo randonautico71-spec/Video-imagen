@@ -2,7 +2,7 @@
    subtitulos ARRIBA palabra a palabra con la palabra clave enmarcada como una seleccion de texto, etiquetas con linea guia,
    ondas concentricas, tarjetas de datos (y tachado cuando se desmiente; SIN fuente en pantalla: regla del usuario), regla de medida, lupa, chip de fecha,
    particulas, grano y vineta, zoom continuo entre planos y cierre con el letrero de la marca (y, si se pide, el movil «Envialo»). Todo es funcion de t y sin filtros por fotograma.
-     VE.ed.subtitulos(esc, grupos, tg, {clave, y, tam, marca})   (el runner lo usa con subtitulos: {estilo: 'editorial'})
+     VE.ed.subtitulos(esc, grupos, tg, {clave, y, tam, marca, franja})   franja: true | opacidad -> banda oscura detras   (el runner lo usa con subtitulos: {estilo: 'editorial'})
      VE.ed.dato(esc, {num, etiqueta, x, y, a, tachado, color})
      VE.ed.tarjeta(esc, {x, y, a, columnas: [{num, etiqueta, color}]})
      VE.ed.etiqueta(esc, {x, y, tx, ty, texto, sub, a, color})           punto anclado (x, y) y texto en (tx, ty)
@@ -38,6 +38,10 @@
     const lineas = [[]]; let ancho = 0; for (const q of pal) { if (ancho + q.w > w && lineas[lineas.length - 1].length) { lineas.push([]); ancho = 0; } lineas[lineas.length - 1].push(q); ancho += q.w + esp; }
     if (lineas.length > 2) { const todo = lineas.flat(), m = Math.ceil(todo.length / 2); lineas.length = 0; lineas.push(todo.slice(0, m), todo.slice(m)); }
     if (o.marca) { x.save(); fuente(esc, 20, 500); x.fillStyle = 'rgba(255,255,255,0.55)'; x.textAlign = 'center'; x.textBaseline = 'middle'; if ('letterSpacing' in x) x.letterSpacing = (6 * esc.k) + 'px'; x.fillText(o.marca, cx, y - 46 * esc.k); x.restore(); }
+    if (o.franja) {                                         // franja oscura detras de las lineas (bordes fundidos), para leer sobre cielos claros
+      const y0 = y - lh * 0.95, y1 = y + (lineas.length - 1) * lh + lh * 0.95, g = x.createLinearGradient(0, y0, 0, y1), a = o.franja === true ? 0.55 : o.franja;
+      g.addColorStop(0, 'rgba(6,10,18,0)'); g.addColorStop(0.18, `rgba(6,10,18,${a})`); g.addColorStop(0.82, `rgba(6,10,18,${a})`); g.addColorStop(1, 'rgba(6,10,18,0)');
+      x.save(); x.fillStyle = g; x.fillRect(0, y0, esc.W, y1 - y0); x.restore(); }
     x.save(); x.textBaseline = 'middle'; x.textAlign = 'left';
     lineas.forEach((l, li) => {
       const lw = l.reduce((s, q) => s + q.w, 0) + esp * (l.length - 1); let px = cx - lw / 2; const py = y + li * lh;
