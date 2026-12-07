@@ -134,12 +134,12 @@ const G_EDIF = rejilla(EDIF, B => Math.hypot(B.w, B.d) / 2 + 1), G_ARB = rejilla
 const enCelda = (g, x, z) => g.get(Math.floor(x / CEL) + ',' + Math.floor(z / CEL));
 const aBorde = (x, z) => { const fx = x / CEL - Math.floor(x / CEL), fz = z / CEL - Math.floor(z / CEL); return Math.min(fx, 1 - fx, fz, 1 - fz) * CEL + .05; };   // lo que no está en la celda queda al menos a esta distancia
 function sdEdificios(x, y, z) { let d = 1e9; if (y > 22) return y - 20;
-  const L = enCelda(G_EDIF, x, z); d = aBorde(x, z); if (!L) return d;
+  const L = SOLO_ESTATICO ? EDIF : enCelda(G_EDIF, x, z); d = SOLO_ESTATICO ? 1e9 : aBorde(x, z); if (!L) return d;   // en la sombra cacheada, sin rejilla: el borde de celda daba penumbras falsas
   for (const B of L) { const dx = x - B.cx, dz = z - B.cz; if (Math.abs(dx) > 16 && Math.abs(dz) > 16) { d = Math.min(d, Math.max(Math.abs(dx), Math.abs(dz)) - 12); continue; }
     const c = Math.cos(B.rot), s = Math.sin(B.rot), lx = dx * c - dz * s, lz = dx * s + dz * c; let e = sdBox(lx, y - B.h / 2, lz, B.w / 2, B.h / 2, B.d / 2);
     e = Math.min(e, sdBox(lx, y - B.h - .25, lz, B.w / 2 + .15, .25, B.d / 2 + .15));                  // cornisa
     d = Math.min(d, e); } return d; }
-function sdArboles(x, y, z) { let d = aBorde(x, z); const L = enCelda(G_ARB, x, z); if (!L) return d; for (const A of L) { const dx = x - A.x, dz = z - A.z; if (Math.abs(dx) > 4 || Math.abs(dz) > 4) { d = Math.min(d, len(dx, dz) - 3); continue; }
+function sdArboles(x, y, z) { let d = SOLO_ESTATICO ? 1e9 : aBorde(x, z); const L = SOLO_ESTATICO ? ARBOLES : enCelda(G_ARB, x, z); if (!L) return d; for (const A of L) { const dx = x - A.x, dz = z - A.z; if (Math.abs(dx) > 4 || Math.abs(dz) > 4) { d = Math.min(d, len(dx, dz) - 3); continue; }
     const tr = sdCyl(len(dx, dz), y - A.h * .35, .18, A.h * .35), co = len(dx, (y - A.h) * 1.1, dz) - A.rc + .25 * vn(x * 1.6, y * 1.6, z * 1.6);
     d = Math.min(d, tr, co * .7); } return d; }
 function sdPalmera(x, y, z) {   // en la isleta central: tronco curvo y 9 hojas arqueadas
@@ -404,7 +404,7 @@ const SOMB = new Map();
 // el borde en escalera de la sombra lejana de 22 pasos. El resto de planos conserva el cálculo con el que se renderizaron p1–p4.
 let SOMB_CERCA = false;
 function sombraCelda(ix, iz) { const k = ix * 100003 + iz; let st = SOMB.get(k);
-  if (st === undefined) { SOLO_ESTATICO = true; st = SOMB_CERCA ? sombra(ix / 10, .02, iz / 10, SOL[0], SOL[1], SOL[2], 9, 12, 64) : sombra(ix / 10, .02, iz / 10, SOL[0], SOL[1], SOL[2], 90); SOLO_ESTATICO = false; if (SOMB.size > 4e6) SOMB.clear(); SOMB.set(k, st); }
+  if (st === undefined) { SOLO_ESTATICO = true; st = sombra(ix / 10, .02, iz / 10, SOL[0], SOL[1], SOL[2], 110, 12, 64); SOLO_ESTATICO = false; if (SOMB.size > 4e6) SOMB.clear(); SOMB.set(k, st); }
   return st; }
 function sombraSuelo(x, z) {   // sombra estática cacheada en celdas de 10 cm, interpolada (bilineal + suavizado) para que el borde no salga en escalera en planos cercanos
   const fx = x * 10, fz = z * 10, ix = Math.floor(fx), iz = Math.floor(fz); let ax = fx - ix, az = fz - iz; ax = ax * ax * (3 - 2 * ax); az = az * az * (3 - 2 * az);
