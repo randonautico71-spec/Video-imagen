@@ -398,11 +398,18 @@ function cielo(dx, dy, dz) {
 }
 const BRUMA = [.62, .42, .3];
 function niebla(c, T, dy) { const k = 1 - Math.exp(-T * .0042 * (1 + .6 * cl(-dy * 3))); return c.map((v, i) => v + (BRUMA[i] - v) * k); }
-function sombra(x, y, z, lx, ly, lz, maxT, k = 12) { let res = 1, t = .05; for (let i = 0; i < 22; i++) { const h = mapa(x + lx * t, y + ly * t, z + lz * t); res = Math.min(res, k * h / t); t += cl(h, .05, 4); if (res < .003 || t > maxT) break; } return cl(res); }
+function sombra(x, y, z, lx, ly, lz, maxT, k = 12, N = 22) { let res = 1, t = .05; for (let i = 0; i < N; i++) { const h = mapa(x + lx * t, y + ly * t, z + lz * t); res = Math.min(res, k * h / t); t += cl(h, .05, 4); if (res < .003 || t > maxT) break; } return cl(res); }
 const SOMB = new Map();
-function sombraSuelo(x, z) {
-  const ix = Math.round(x * 10), iz = Math.round(z * 10), k = ix * 100003 + iz; let st = SOMB.get(k);
-  if (st === undefined) { SOLO_ESTATICO = true; st = sombra(ix / 10, .02, iz / 10, SOL[0], SOL[1], SOL[2], 90); SOLO_ESTATICO = false; if (SOMB.size > 4e6) SOMB.clear(); SOMB.set(k, st); }
+// SOMB_CERCA (plano 5, la otra rotonda vista de cerca desde arriba): solo sombras de lo cercano (≤ 9 m), con pasos de sobra, para que no aparezca
+// el borde en escalera de la sombra lejana de 22 pasos. El resto de planos conserva el cálculo con el que se renderizaron p1–p4.
+let SOMB_CERCA = false;
+function sombraCelda(ix, iz) { const k = ix * 100003 + iz; let st = SOMB.get(k);
+  if (st === undefined) { SOLO_ESTATICO = true; st = SOMB_CERCA ? sombra(ix / 10, .02, iz / 10, SOL[0], SOL[1], SOL[2], 9, 12, 64) : sombra(ix / 10, .02, iz / 10, SOL[0], SOL[1], SOL[2], 90); SOLO_ESTATICO = false; if (SOMB.size > 4e6) SOMB.clear(); SOMB.set(k, st); }
+  return st; }
+function sombraSuelo(x, z) {   // sombra estática cacheada en celdas de 10 cm, interpolada (bilineal + suavizado) para que el borde no salga en escalera en planos cercanos
+  const fx = x * 10, fz = z * 10, ix = Math.floor(fx), iz = Math.floor(fz); let ax = fx - ix, az = fz - iz; ax = ax * ax * (3 - 2 * ax); az = az * az * (3 - 2 * az);
+  const a = sombraCelda(ix, iz), b = sombraCelda(ix + 1, iz), c = sombraCelda(ix, iz + 1), d = sombraCelda(ix + 1, iz + 1);
+  const st = (a + (b - a) * ax) + ((c + (d - c) * ax) - (a + (b - a) * ax)) * az;
   let dyn = 1; for (const K of S.coches) { const dx = x - K.H.x, dz = z - K.H.z; if (dx * dx + dz * dz > 120) continue;   // sombra de los coches: solo cerca
     let res = 1, t = .05; for (let i = 0; i < 18; i++) { const px = x + SOL[0] * t, py = .02 + SOL[1] * t, pz = z + SOL[2] * t, [lx, ly, lz] = mundoACoche(K.H, px, py, pz), h = sdCoche(lx / ESC, ly / ESC, lz / ESC, null) * ESC; res = Math.min(res, 12 * h / t); t += cl(h, .05, 2); if (res < .003 || t > 14) break; }
     dyn = Math.min(dyn, cl(res)); }
@@ -460,6 +467,7 @@ function prepara(t) {
   S = { t, q, u, coches: P.coches, cam: P.cam, alt: !!P.alt, flechas: P.flechas, lineas: P.lineas, normal: P.normal || 0, equis: P.equis || 0, equisPos: P.equisPos, fantasma: P.fantasma || null,
     giroCab: P.giroCab || 0, salpi: !!P.salpi, novidrio: !!P.novidrio, lampOn: P.lamp, chispas: !!P.chispas };
   NOVIDRIO = S.novidrio; NOCAB = !!P.nocab;
+  if (SOMB_CERCA !== S.alt) { SOMB_CERCA = S.alt; SOMB.clear(); }
   S.particulas = P.chispas ? (() => { const k = P.chispas.u, p0 = P.chispas.p, r = []; for (let i = 0; i < 30; i++) { const a = h1(i * 3.1) * 6.28, sp = 5 * (.4 + h1(i * 1.9)), vy = (.3 + .7 * h1(i * 7.7)) * sp;
       r.push({ p: [p0[0] + Math.cos(a) * sp * .5 * k, Math.max(.02, p0[1] + vy * k - 4.9 * k * k), p0[2] + Math.sin(a) * sp * .5 * k], r: .016, vida: 1 - ss(.25, .6, k) }); } return r; })() : null;
   return { t, eye: P.cam.eye, target: P.cam.target, up: P.cam.up, fov: P.cam.fov, far: 900, pasos: 260, plano: { y: 0, ancho: 900 }, post: { lluvia: 0, bloom: .9, rayas: 0, grado: 'dorado' } };
