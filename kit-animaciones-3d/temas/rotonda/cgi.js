@@ -277,6 +277,7 @@ function escena(x, y, z, info) {
   if (r > 26) c(sdEdificios(x, y, z), 'edificio');
   if (r > 15 && r < 45) { c(sdArboles(x, y, z), 'arbol'); c(sdSenales(x, y, z), 'senal'); c(sdPeatones(x, y, z, S.t), 'peaton'); }
   if (r > 13 && r < 20 && y < 8.4) c(sdFarolas(x, y, z), 'farola');
+  if (SOLO_ESTATICO) { if (info) info.m = m; return d; }
   for (const K of S.coches) { const dx = x - K.H.x, dz = z - K.H.z; if (Math.abs(dx) > 3.4 || Math.abs(dz) > 3.4) { c(Math.max(Math.abs(dx), Math.abs(dz)) - 2.6, 'lejos'); continue; }
     const [lx, ly, lz] = mundoACoche(K.H, x, y, z), dc = sdCoche(lx / ESC, ly / ESC, lz / ESC, K.interior ? CABINA : null) * ESC; if (dc < d) { d = dc; m = 'coche'; }
     if (K.interior && dc < .5) { const o = { respira: .3 * Math.sin(S.t * 1.3), giroCab: S.giroCab || 0, foto: .3 * Math.sin(S.t * 2.6) }; const di = (NOCAB ? sdInteriorSinCab(lx / ESC, ly / ESC, lz / ESC, o) : sdInterior(lx / ESC, ly / ESC, lz / ESC, o)) * ESC; if (di < d) { d = di; m = 'interior'; } } }
@@ -285,13 +286,13 @@ function escena(x, y, z, info) {
   if (info) info.m = m;
   return d;
 }
-let SIN_FANT = false; const CABINA = { cabina: true };
+let SIN_FANT = false, SOLO_ESTATICO = false; const CABINA = { cabina: true };
 function sdInteriorSinCab(x, y, z, o) { const C = CONDUCTOR.cabeza, sav = C.slice(); CONDUCTOR.cabeza[1] = -50; const d = sdInterior(x, y, z, o); CONDUCTOR.cabeza[1] = sav[1]; return d; }
 const mapa = (x, y, z) => escena(x, y, z, null);
 
 function material(x, y, z, n) {
   const info = {}; escena(x, y, z, info); const m = info.m;
-  if (m === 'suelo' || (m === 'bordillo' && y < .13 && n[1] > .9)) return suelo(x, y, z, m === 'bordillo');
+  if (m === 'suelo' || (m === 'bordillo' && y < .13 && n[1] > .9)) { const r = suelo(x, y, z, m === 'bordillo'); r.suelo = y < .15; return r; }
   if (m === 'bordillo') { const g = .8 + .3 * vn(x * 5, y * 5, z * 5); return { tipo: 'mate', alb: [.52 * g, .5 * g, .46 * g], spec: .2, rough: 12 }; }
   if (m === 'palmera') { if (y > 7.15) { const g = .7 + .5 * vn(x * 4, y * 4, z * 4); return { tipo: 'mate', alb: [.06 * g, .16 * g, .04 * g], spec: .3, rough: 30, sss: 1 }; } const g = .75 + .35 * Math.abs(Math.sin(y * 9)); return { tipo: 'mate', alb: [.2 * g, .15 * g, .1 * g], spec: .1, rough: 8 }; }
   if (m === 'arbol') { const A = ARBOLES.reduce((a, b) => len(x - b.x, z - b.z) < len(x - a.x, z - a.z) ? b : a); if (y < A.h * .7 && len(x - A.x, z - A.z) < .3) return { tipo: 'mate', alb: [.12, .08, .05], spec: .1, rough: 8 };
@@ -397,19 +398,27 @@ function cielo(dx, dy, dz) {
 const BRUMA = [.62, .42, .3];
 function niebla(c, T, dy) { const k = 1 - Math.exp(-T * .0042 * (1 + .6 * cl(-dy * 3))); return c.map((v, i) => v + (BRUMA[i] - v) * k); }
 function sombra(x, y, z, lx, ly, lz, maxT, k = 12) { let res = 1, t = .05; for (let i = 0; i < 22; i++) { const h = mapa(x + lx * t, y + ly * t, z + lz * t); res = Math.min(res, k * h / t); t += cl(h, .05, 4); if (res < .003 || t > maxT) break; } return cl(res); }
+const SOMB = new Map();
+function sombraSuelo(x, z) {
+  const ix = Math.round(x * 10), iz = Math.round(z * 10), k = ix * 100003 + iz; let st = SOMB.get(k);
+  if (st === undefined) { SOLO_ESTATICO = true; st = sombra(ix / 10, .02, iz / 10, SOL[0], SOL[1], SOL[2], 90); SOLO_ESTATICO = false; if (SOMB.size > 4e6) SOMB.clear(); SOMB.set(k, st); }
+  let dyn = 1; for (const K of S.coches) { const dx = x - K.H.x, dz = z - K.H.z; if (dx * dx + dz * dz > 120) continue;   // sombra de los coches: solo cerca
+    let res = 1, t = .05; for (let i = 0; i < 18; i++) { const px = x + SOL[0] * t, py = .02 + SOL[1] * t, pz = z + SOL[2] * t, [lx, ly, lz] = mundoACoche(K.H, px, py, pz), h = sdCoche(lx / ESC, ly / ESC, lz / ESC, null) * ESC; res = Math.min(res, 12 * h / t); t += cl(h, .05, 2); if (res < .003 || t > 14) break; }
+    dyn = Math.min(dyn, cl(res)); }
+  return Math.min(st, dyn); }
 function oclusion(x, y, z, nx, ny, nz) { let o = 0, w = 1; for (let i = 1; i <= 3; i++) { const h = .06 + .14 * i, d = mapa(x + nx * h, y + ny * h, z + nz * h); o += (h - d) * w; w *= .6; } return cl(1 - 1.6 * o, .35, 1); }
 function marchar(ox, oy, oz, dx, dy, dz, max, pasos = 90) { let t = .02; for (let i = 0; i < pasos; i++) { const d = mapa(ox + dx * t, oy + dy * t, oz + dz * t); if (d < .0015 * t + .001) return t; t += d * .9; if (t > max) break; }
   if (PLANO && dy < -1e-4) { const tp = -oy / dy; if (tp > 0 && tp < max) { PLANO = false; const r = marcharSuelo(ox, oy, oz, dx, dy, dz, tp); PLANO = true; return r; } } return -1; }
 function marcharSuelo(ox, oy, oz, dx, dy, dz, tp) { return tp; }
 function normal(x, y, z, e = .003) { const a = mapa(x + e, y - e, z - e), b = mapa(x - e, y - e, z + e), c = mapa(x - e, y + e, z - e), d = mapa(x + e, y + e, z + e), nx = a - b - c + d, ny = -a - b + c + d, nz = -a + b - c + d, l = len(nx, ny, nz) || 1; return [nx / l, ny / l, nz / l]; }
-function iluminar(x, y, z, n, v, mat, prof) {
+function iluminar(x, y, z, n, v, mat, prof, prim = false) {
   const [nx, ny, nz] = n; let c = [0, 0, 0];
   if (mat.emit && mat.alb[0] === 0 && mat.alb[1] === 0) return mat.emit.slice();
   const ao = prof && mat.tipo !== 'asfalto' ? oclusion(x, y, z, nx, ny, nz) : 1, sky = .5 + .5 * ny, bounce = .5 - .5 * ny;
   for (let i = 0; i < 3; i++) c[i] = mat.alb[i] * ([.2, .26, .4][i] * sky + [.24, .16, .1][i] * bounce * .6) * ao * 1.3;
   // sol bajo: difusa con sombra suave (larga) y brillo especular (lunas, carrocería, asfalto a contraluz)
   const ndl = nx * SOL[0] + ny * SOL[1] + nz * SOL[2], wrap = mat.sss ? .35 : 0, dif = cl((ndl + wrap) / (1 + wrap));
-  if (dif > 0 || mat.spec) { const sh = sombra(x + nx * .02, y + ny * .02, z + nz * .02, SOL[0], SOL[1], SOL[2], 70);
+  if (dif > 0 || mat.spec) { const sh = mat.suelo ? sombraSuelo(x, z) : (prof || prim) ? sombra(x + nx * .02, y + ny * .02, z + nz * .02, SOL[0], SOL[1], SOL[2], 70) : 1;
     const hx = SOL[0] - v[0], hy = SOL[1] - v[1], hz = SOL[2] - v[2], hl = len(hx, hy, hz), sp = ndl > 0 ? Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), mat.rough || 20) * (mat.spec || 0) : 0;
     const fres = mat.tipo === 'asfalto' ? .4 + 2.5 * Math.pow(1 - Math.max(0, -(v[0] * nx + v[1] * ny + v[2] * nz)), 4) : 1;
     for (let i = 0; i < 3; i++) c[i] += (mat.alb[i] * dif + sp * fres * (mat.metal ? mat.metal[i] : 1) * .25) * SOLCOL[i] * sh; }
@@ -427,13 +436,13 @@ function shade(sc, x, y, z, nx, ny, nz, dx, dy, dz, T) {
     if (tt > 0) { const p = [o[0] + dx * tt, o[1] + dy * tt, o[2] + dz * tt], n2 = normal(...p, .006); bg = niebla(iluminar(...p, n2, v, material(...p, n2), false), T + tt, dy); } else bg = cielo(dx, dy, dz);
     SIN_FANT = false; const fres = Math.pow(1 - Math.abs(nx * dx + ny * dy + nz * dz), 2.5), a = S.fantasma.a;
     return bg.map((q, i) => mix(q, q * .6 + [.35, .7, 1.2][i] * (.25 + 1.6 * fres), a * .8)).concat([0, 0, 0]); }
-  let c = iluminar(x, y, z, n, v, mat, T < 22);
+  let c = iluminar(x, y, z, n, v, mat, T < 22, true);
   if (mat.nEsp) { [nx, ny, nz] = mat.nEsp; }
   if (mat.refl) {
     const rd = dx * nx + dy * ny + dz * nz, rx = dx - 2 * rd * nx, ry = dy - 2 * rd * ny, rz = dz - 2 * rd * nz, F0 = mat.F0 || .05, F = F0 + (1 - F0) * Math.pow(1 - Math.max(0, -rd), 5);
     const kr = mat.tipo === 'espejo' ? mat.refl : mat.refl * F * (mat.coat ? 1.4 : 1);
     if (kr > .01 && T > 35 && mat.tipo !== 'espejo') { const rc = cielo(rx, ry, rz), tint = mat.metal || [1, 1, 1]; for (let i = 0; i < 3; i++) c[i] += rc[i] * kr * tint[i] * .7; }   // lejos: reflejo del cielo, sin trazar
-    else if (kr > .01) { const ox = x + nx * .02, oy = y + ny * .02, oz = z + nz * .02, tr = marchar(ox, oy, oz, rx, ry, rz, mat.tipo === 'espejo' ? 120 : 60, mat.tipo === 'espejo' ? 90 : 45); let rc;
+    else if (kr > .01) { const ox = x + nx * .02, oy = y + ny * .02, oz = z + nz * .02, tr = marchar(ox, oy, oz, rx, ry, rz, mat.tipo === 'espejo' ? 120 : 50, mat.tipo === 'espejo' ? 90 : 34); let rc;
       if (tr > 0) { const px = ox + rx * tr, py = oy + ry * tr, pz = oz + rz * tr, n2 = py < .002 ? [0, 1, 0] : normal(px, py, pz, .01), m2 = material(px, py, pz, n2); rc = m2.tipo === 'fantasma' ? cielo(rx, ry, rz) : niebla(iluminar(px, py, pz, n2, [rx, ry, rz], m2, false), tr, ry); }
       else rc = cielo(rx, ry, rz);
       const tint = mat.metal || [1, 1, 1]; for (let i = 0; i < 3; i++) c[i] = c[i] * (mat.tipo === 'espejo' ? .1 : 1) + rc[i] * kr * tint[i]; } }
