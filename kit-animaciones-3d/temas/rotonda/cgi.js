@@ -235,8 +235,9 @@ function plan(q, u) {
     P.coches = [{ H: st.tu, col: COLTU, tu: true, freno: st.tu.freno, interm: bl ? 'd' : null, interior: true }, { H: st.fuera, col: COLFU, freno: st.fuera.freno }];
     P.chispas = st.tau > 0 ? { u: st.tau, p: local(st.tu, [.86, .72, -.2]) } : null;
     if (u < 2) { P.novidrio = true; P.nocab = true; const T = st.tu, bob = .006 * Math.sin(u * 9); P.cam = camaraMira(vadd(local(T, [-.37, 1.21, .3]), [0, bob, 0]), local(T, [4.4, .9, -6.2]), 74); P.salpi = bl; }
-    else { const k = u - P1.uc, sh = k > 0 ? .06 * Math.exp(-k * 5) : 0, e = enAnillo(15.7, THC + .5, .5), tg = enAnillo(12.0, THC + .1 + .05 * cl((u - 2) / 2.5), .75);
-      P.cam = camaraMira([e[0] + sh * Math.sin(u * 70), e[1] + sh * Math.cos(u * 83), e[2]], tg, 50, k > 0 ? .08 * Math.exp(-k * 3) * Math.sin(k * 9) : 0); } }
+    else { const k = u - P1.uc, sh = k > 0 ? .05 * Math.exp(-k * 5) : 0, s0 = choque(Math.min(u, P1.uc + .9)), mx = (s0.tu.x + s0.fuera.x) / 2, mz = (s0.tu.z + s0.fuera.z) / 2, th = (s0.tu.th + s0.fuera.th) / 2;
+      const fw = [-Math.sin(th), -Math.cos(th)], e = [mx - fw[0] * 7.2, .95 + sh * Math.cos(u * 83), mz - fw[1] * 7.2], tg = [mx + fw[0] * 5 + sh * Math.sin(u * 70), .7, mz + fw[1] * 5];   // por detrás y bajo, siguiendo a los dos
+      P.cam = camaraMira(e, tg, 48, k > 0 ? .07 * Math.exp(-k * 3) * Math.sin(k * 9) : 0); } }
   if (q.id === 'p2') { const st = choque(4.2);
     P.coches = [{ H: st.tu, col: COLTU, tu: true }, { H: st.fuera, col: COLFU }];
     const c = enAnillo(12.0, THC + .05), a = -.6 + .12 * u; P.cam = camaraMira([c[0] + 9 * Math.cos(a), mix(27, 21, ss(0, 6, u)), c[2] + 9 * Math.sin(a)], [c[0], 0, c[2]], 52);
@@ -351,7 +352,7 @@ function materialCoche(x, y, z, m, n = [0, 1, 0]) {
   if (inf.esp) { if (lz > -.66 && Math.abs(ax - .99) < .085 && ly > .94 && ly < 1.06) { const sg = lx > 0 ? 1 : -1, nl = [sg * .34, 0, .94], c0 = Math.cos(K.H.yaw), s0 = Math.sin(K.H.yaw); return { tipo: 'espejo', alb: [.02, .02, .02], refl: .95, F0: .9, metal: [.92, .93, .95], nEsp: [nl[0] * c0 + nl[2] * s0, 0, -nl[0] * s0 + nl[2] * c0] }; } return { tipo: 'pintura', alb: col, spec: 1.2, rough: 260, refl: .3, coat: 1 }; }
   // faros (luz de cruce discreta), pilotos (más fuertes al frenar) e intermitentes naranjas
   const interm = K.interm && ((K.interm === 'd' && lx > .55) || (K.interm === 'i' && lx < -.55));
-  if (lz < -2.18 && ly > .58 && ly < .76 && ax > .42 && ax < .86) return { tipo: 'vidrio', alb: [1, 1, 1], emit: interm && ax > .74 ? [6, 2.6, .3] : [3.2, 3.0, 2.6], refl: .3, F0: .05 };
+  if (lz < -2.18 && ly > .58 && ly < .76 && ax > .42 && ax < .86) return { tipo: 'vidrio', alb: [1, 1, 1], emit: interm && ax > .74 ? [6, 2.6, .3] : [1.1, 1.05, .95], refl: .3, F0: .05 };
   if (lz > 2.2 && ly > .7 && ly < .84 && ax < .88) return { tipo: 'mate', alb: [.3, 0, 0], emit: interm && ax > .74 ? [6, 2.6, .3] : K.freno ? [4.5, .15, .1] : [1.1, .05, .04], spec: 1, rough: 200 };
   if (ly > .93 && inf.cab < .015 && inf.cab <= inf.cuerpo + .02) { const pilar = (ax > .62 && lz < -.9 + 2.1 * (ly - .95) + .18) || (Math.abs(lz - .55) < .055 && ax > .6) || (ax > .6 && lz > 1.9 - 1.75 * (ly - .95) - .2) || ly > 1.385;
     if (!pilar && ly < 1.41) return { tipo: 'vidrio', alb: [.02, .025, .03], refl: .85, F0: .05, transp: K.interior ? .55 : 0 };
