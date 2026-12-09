@@ -161,32 +161,37 @@ function sombrearCoche(P, c, q, d) {
   return col; }
 function sombraRef(P, c, q, r) { return false; }
 
-function trazar(P, w, h, filas, t) {
+function prepararMundo(P, o) {   // coches, marcas y cajas de la escena estática alrededor del punto de vista o
   prepararCoches(P); if (P.marcas && !P.marcasGrid) prepararMarcas(P);
-  const C = camara(P, w, h), col = new Float32Array(w * filas.length * 3), depth = new Float32Array(w * filas.length), o = C.pos;
-  const zc0 = o[2] - 400, zc1 = o[2] + 400, cajas = ESTAT.map(e => e.caja(Math.min(zc0, zc1), Math.max(zc0, zc1)));
+  const zc0 = o[2] - 400, zc1 = o[2] + 400; P._cajas = ESTAT.map(e => e.caja(Math.min(zc0, zc1), Math.max(zc0, zc1))); }
+function rayoMundo(P, o, d, pix) {   // color lineal (HDR) y profundidad de un rayo del mundo exterior; pix = tamaño angular del píxel
+  let T = 1e9, tipo = 0, quien = null; const cajas = P._cajas;
+  for (const c of P.coches) { const s = c.bs, vx = s[0] - o[0], vy = s[1] - o[1], vz = s[2] - o[2], tp = vx * d[0] + vy * d[1] + vz * d[2], q2 = vx * vx + vy * vy + vz * vz - tp * tp; if (q2 > s[3] * s[3] || tp + s[3] < 0) continue;
+    const th = rayoCoche(c, o, d, T, Math.max(0.0012, tp * pix * 0.5)); if (th > 0 && th < T) { T = th; tipo = 2; quien = c; } }
+  for (let e = 0; e < ESTAT.length; e++) for (const bx of cajas[e]) { const b = rayCaja(o, d, bx); if (!b || b[0] > T) continue; const th = marchar(ESTAT[e].f, o, d, b[0], Math.min(b[1], T), Math.max(0.002, b[0] * pix * 0.6), 120); if (th > 0 && th < T) { T = th; tipo = 3; quien = e; } }
+  if (d[1] < -1e-6) { const tg = -o[1] / d[1]; if (tg < T) { T = tg; tipo = 1; } }
+  let c, prof = 1e5;
+  if (!tipo) { c = colina(d) || cielo(d); }
+  else { const q = add(o, mul(d, T)); prof = T;
+    if (tipo === 1) { const ay = Math.max(Math.abs(d[1]), 0.02), fpx = T * pix, fz = fpx / ay * Math.abs(d[2]) + fpx + (P.blurZ || 0), fx = fpx / ay * Math.abs(d[0]) + fpx;
+      const S = suelo(q[0], q[2], fx, fz, P), sh = sombraSol(P, [q[0], 0.003, q[2]], null), ao = aoSuelo(P, q), ndl = SOL[1];
+      c = S.alb.map((a, k) => a * (SOLC[k] * ndl * sh * 0.85 + CIELOAMB[k] * ao * 1.05));
+      if (S.spec > 0.1) { const r = [d[0], -d[1], d[2]], hv = nrm(add(SOL, mul(d, -1))), sp = Math.pow(Math.max(hv[1], 0), 60) * S.spec * 0.25 * sh, fres = Math.pow(1 - ay, 5) * 0.12; const env = cielo(r); for (let k = 0; k < 3; k++) c[k] += sp * SOLC[k] + env[k] * fres * S.spec; } }
+    else if (tipo === 2) c = sombrearCoche(P, quien, q, d);
+    else { const e = ESTAT[quien], n = normalDe(e.f, q, 0.004); let alb, spec = 0.1, rough = 20;
+      if (e.m === 'bionda') { alb = [0.5, 0.52, 0.54]; spec = 1.2; rough = 30; }
+      else if (e.m === 'adelfa') { const v = fbm(q[0] * 5, q[1] * 5 + q[2] * 3, 2), flor = h2(Math.floor(q[0] * 18 + q[2] * 7), Math.floor(q[1] * 18 + q[2] * 11)) > 0.965; alb = flor ? [0.75, 0.35, 0.45] : [0.06 + 0.06 * v, 0.14 + 0.08 * v, 0.04]; }
+      else if (e.m === 'hito') { const banda = q[1] > 0.72 && q[1] < 0.9, capta = q[1] > 0.78 && q[1] < 0.86 && n[2] < -0.5; alb = capta ? [0.9, 0.5, 0.05] : (banda ? [0.03, 0.03, 0.03] : [0.78, 0.78, 0.76]); }
+      else { const panel = q[1] > 2.12 && q[1] < 4.08, borde = panel && (Math.abs(q[0] - 12.2) > 1.5 || Math.abs(q[1] - 3.1) > 0.85); alb = panel ? (n[2] < -0.5 ? (borde ? [0.8, 0.8, 0.82] : [0.02, 0.17, 0.52]) : [0.45, 0.46, 0.48]) : [0.5, 0.5, 0.52]; spec = 0.6; }
+      const ndl = Math.max(dot(n, SOL), 0), sh = ndl > 0 ? sombraSol(P, add(q, mul(n, 0.02)), null) : 0, sky = 0.5 + 0.5 * n[1], hv = nrm(add(SOL, mul(d, -1))), sp = Math.pow(Math.max(dot(n, hv), 0), rough) * spec * sh;
+      c = alb.map((a, k) => a * (SOLC[k] * ndl * sh * 0.85 + CIELOAMB[k] * sky * 0.9 + 0.05) + sp * SOLC[k] * 0.4); }
+    const kf = 1 - Math.exp(-T / 2600); c = [mix(c[0], NIEBLA[0], kf), mix(c[1], NIEBLA[1], kf), mix(c[2], NIEBLA[2], kf)]; }
+  return { c, prof };
+}
+function trazar(P, w, h, filas, t) {
+  const C = camara(P, w, h), col = new Float32Array(w * filas.length * 3), depth = new Float32Array(w * filas.length), o = C.pos; prepararMundo(P, o);
   for (let jj = 0; jj < filas.length; jj++) { const j = filas[jj]; for (let i = 0; i < w; i++) {
-    const d = C.rayo(i, j); let T = 1e9, tipo = 0, quien = null;
-    for (const c of P.coches) { const s = c.bs, vx = s[0] - o[0], vy = s[1] - o[1], vz = s[2] - o[2], tp = vx * d[0] + vy * d[1] + vz * d[2], q2 = vx * vx + vy * vy + vz * vz - tp * tp; if (q2 > s[3] * s[3] || tp + s[3] < 0) continue;
-      const th = rayoCoche(c, o, d, T, Math.max(0.0012, tp * C.pix * 0.5)); if (th > 0 && th < T) { T = th; tipo = 2; quien = c; } }
-    for (let e = 0; e < ESTAT.length; e++) for (const bx of cajas[e]) { const b = rayCaja(o, d, bx); if (!b || b[0] > T) continue; const th = marchar(ESTAT[e].f, o, d, b[0], Math.min(b[1], T), Math.max(0.002, b[0] * C.pix * 0.6), 120); if (th > 0 && th < T) { T = th; tipo = 3; quien = e; } }
-    if (d[1] < -1e-6) { const tg = -o[1] / d[1]; if (tg < T) { T = tg; tipo = 1; } }
-    let c, prof = 1e5;
-    if (!tipo) { c = colina(d) || cielo(d); }
-    else { const q = add(o, mul(d, T)); prof = T;
-      if (tipo === 1) { const ay = Math.max(Math.abs(d[1]), 0.02), fpx = T * C.pix, fz = fpx / ay * Math.abs(d[2]) + fpx + (P.blurZ || 0), fx = fpx / ay * Math.abs(d[0]) + fpx;
-        const S = suelo(q[0], q[2], fx, fz, P), sh = sombraSol(P, [q[0], 0.003, q[2]], null), ao = aoSuelo(P, q), ndl = SOL[1];
-        c = S.alb.map((a, k) => a * (SOLC[k] * ndl * sh * 0.85 + CIELOAMB[k] * ao * 1.05));
-        if (S.spec > 0.1) { const r = [d[0], -d[1], d[2]], hv = nrm(add(SOL, mul(d, -1))), sp = Math.pow(Math.max(hv[1], 0), 60) * S.spec * 0.25 * sh, fres = Math.pow(1 - ay, 5) * 0.12; const env = cielo(r); for (let k = 0; k < 3; k++) c[k] += sp * SOLC[k] + env[k] * fres * S.spec; } }
-      else if (tipo === 2) c = sombrearCoche(P, quien, q, d);
-      else { const e = ESTAT[quien], n = normalDe(e.f, q, 0.004); let alb, spec = 0.1, rough = 20;
-        if (e.m === 'bionda') { alb = [0.5, 0.52, 0.54]; spec = 1.2; rough = 30; }
-        else if (e.m === 'adelfa') { const v = fbm(q[0] * 5, q[1] * 5 + q[2] * 3, 2), flor = h2(Math.floor(q[0] * 18 + q[2] * 7), Math.floor(q[1] * 18 + q[2] * 11)) > 0.965; alb = flor ? [0.75, 0.35, 0.45] : [0.06 + 0.06 * v, 0.14 + 0.08 * v, 0.04]; }
-        else if (e.m === 'hito') { const banda = q[1] > 0.72 && q[1] < 0.9, capta = q[1] > 0.78 && q[1] < 0.86 && n[2] < -0.5; alb = capta ? [0.9, 0.5, 0.05] : (banda ? [0.03, 0.03, 0.03] : [0.78, 0.78, 0.76]); }
-        else { const panel = q[1] > 2.12 && q[1] < 4.08, borde = panel && (Math.abs(q[0] - 12.2) > 1.5 || Math.abs(q[1] - 3.1) > 0.85); alb = panel ? (n[2] < -0.5 ? (borde ? [0.8, 0.8, 0.82] : [0.02, 0.17, 0.52]) : [0.45, 0.46, 0.48]) : [0.5, 0.5, 0.52]; spec = 0.6; }
-        const ndl = Math.max(dot(n, SOL), 0), sh = ndl > 0 ? sombraSol(P, add(q, mul(n, 0.02)), null) : 0, sky = 0.5 + 0.5 * n[1], hv = nrm(add(SOL, mul(d, -1))), sp = Math.pow(Math.max(dot(n, hv), 0), rough) * spec * sh;
-        c = alb.map((a, k) => a * (SOLC[k] * ndl * sh * 0.85 + CIELOAMB[k] * sky * 0.9 + 0.05) + sp * SOLC[k] * 0.4); }
-      const kf = 1 - Math.exp(-T / 2600); c = [mix(c[0], NIEBLA[0], kf), mix(c[1], NIEBLA[1], kf), mix(c[2], NIEBLA[2], kf)]; }
+    const { c, prof } = rayoMundo(P, o, C.rayo(i, j), C.pix);
     const k3 = 3 * (jj * w + i); col[k3] = c[0]; col[k3 + 1] = c[1]; col[k3 + 2] = c[2]; depth[jj * w + i] = prof;
   } }
   return { col, depth };
@@ -237,4 +242,4 @@ function cruz(out, w, h, a) {   // «✗» roja discreta en la esquina inferior 
     const u = i + 0.5 - cx, v = j + 0.5 - cy, segd = (ax, ay) => { const L = R, tt = cl((u * ax + v * ay) / L, -1, 1) * L, dx = u - ax * tt, dy = v - ay * tt; return Math.hypot(dx, dy); };
     const d = Math.min(segd(Math.SQRT1_2, Math.SQRT1_2), segd(Math.SQRT1_2, -Math.SQRT1_2)), rojo = cl(th / 2 + 0.5 - d) * a, sombra = cl(th / 2 + 3 * s - d) * a * 0.45, k = 3 * (j * w + i);
     for (let q = 0; q < 3; q++) out[k + q] = out[k + q] * (1 - sombra * 0.6); const C2 = [235, 30, 35]; for (let q = 0; q < 3; q++) out[k + q] = mix(out[k + q], C2[q], rojo); } }
-module.exports = { trazar, post, camara, marcoCoche, aLocal, aMundo, prepararCoches, sdCoche, suelo, seccion, SOL, sdBionda };
+module.exports = { trazar, post, camara, marcoCoche, aLocal, aMundo, dirLocal, dirMundo, prepararCoches, prepararMundo, rayoMundo, sdCoche, suelo, seccion, SOL, SOLC, CIELOAMB, cielo, sombraSol, sdBionda };

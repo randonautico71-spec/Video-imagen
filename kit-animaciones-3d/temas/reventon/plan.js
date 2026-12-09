@@ -103,20 +103,21 @@ function plano(n, tau) {
     if (a < 1.4) { const u = cl((tau) / (PL.m0 + 1.4)), c = Math.cos(e.yaw), s = Math.sin(e.yaw), wx = e.x + 0.775 * c + 1.33 * s, wz = e.z + 1.33 * c - 0.775 * s;   // inserto 1: la rueda reventada de cerca
       Object.assign(P, look([wx + mix(1.45, 1.25, u), mix(0.36, 0.3, u), wz + mix(1.15, 0.75, u)], [wx + 0.05, 0.2, wz + 0.05], 42)); P.blurZ = e.v / 120;
       P.coches = [H, ...trafico(e.z, sT)]; estallido(S, sT, P.particulas); P.marcas = marcasDe(S, sT, { k: 0.5 }); }
-    else { P.interior = 'velocimetro'; P.vel = e.v * 3.6; P.tpms = 1; P.coche = H; P.u = (a - 1.4) / 1.2; }
+    else { const sV = 2.2 + (a - 1.4), eV = S.en(sV); P.interior = 'velocimetro'; P.vel = eV.v * 3.6; P.tpms = sm(0.25, 0.4, a - 1.4); P.coche = cocheDe(eV); P.coches = [P.coche, ...trafico(eV.z, sV)]; P.u = (a - 1.4) / 1.2; }   // corte al salpicadero en el instante del reventón: la aguja en 120 y el TPMS que se enciende
     P.sT = sT; }
   else if (n === 3) { const S = sim('tiron', { tb: 2.2, dur: 14 }), sT = 2.7 + tau, e = S.en(sT), H = cocheDe(e), u = tau / PL.total, ang = mix(-0.25, 0.2, u);
     Object.assign(P, look([e.x + Math.sin(ang) * 3.5, mix(21, 18, u), e.z - 6 + Math.cos(ang) * 0.5], [e.x, 0, e.z + 1.2], 38)); P.blurZ = 0.05;
     P.coches = [H, ...trafico(e.z, sT)]; P.marcas = marcasDe(S, sT, { k: 0.5 }); P.flechas = flechas(H, sm(0.2, 1.4, tau)); P.sT = sT; }
   else if (n === 4) { const S = sim('trompo'), sT = 0.4 + tau, e = S.en(sT), H = cocheDe(e);
-    if (a < 1.2) { P.interior = 'pedal'; P.u = cl(a / 1.2); P.coche = H; }
+    if (a < 1.2) { P.interior = 'pedal'; P.u = cl(a / 1.2); P.coche = H; P.coches = [H]; }
     else { const u = (a - 1.2) / (PL.total - PL.m0 - 1.2), c = Math.cos(e.yaw), s = Math.sin(e.yaw);   // los pilotos de freno se encienden (de cerca, detrás a la izquierda)
       Object.assign(P, look([e.x - 1.6 - 0.3 * u, 1.05, e.z - 4.4 + 0.6 * u], [e.x + 0.1, 0.85, e.z - 1.6], 40)); P.blurZ = e.v / 120; P.coches = [cocheDe(e, { freno: sm(0.2, 0.35, a - 1.2) }), ...trafico(e.z, sT)]; P.marcas = marcasDe(S, sT); }
     P.sT = sT; }
   else if (n === 5) { const S = sim('trompo'), sT = 2.0 + tau, e = S.en(sT), H = cocheDe(e), u = tau / PL.total, zc = S.en(Math.min(sT, 7)).z * 0.55 + 110 * 0.45;
     Object.assign(P, look([mix(-2.5, 0.5, u), mix(21, 17, u), zc - mix(15, 12, u)], [5.4, 0, zc + 3], 58)); P.blurZ = 0.02;
     P.coches = [H, ...trafico(e.z, sT, { lejos: 230 })]; P.marcas = marcasDe(S, sT); humoNeumaticos(S, sT, P.particulas); P.cruz = sm(0.3, 0.6, a); P.sT = sT; }
-  else if (n === 6) { const S = sim('vuelco'), sT = 0.6 + tau, e = S.en(sT); P.interior = 'volante'; P.dir = e.dir; P.coche = cocheDe(e); P.u = a / PL.dur; P.sT = sT; }
+  else if (n === 6) { const S = sim('vuelco'), sT = 0.4 + tau, e = S.en(sT); let ds = 0; for (let k = -4; k <= 4; k++) ds += S.en(Math.max(0, sT + k * 0.02)).dir / 9;   // volantazo a la izquierda en τ 0,5 y contragolpe (suavizado: ~0,16 s)
+    P.interior = 'volante'; P.dir = ds; P.coche = cocheDe(e); P.coches = [P.coche, ...trafico(e.z, sT)]; P.vel = e.v * 3.6; P.u = tau / PL.total; P.sT = sT; }
   else if (n === 7) { const S = sim('vuelco'), sT = P7.sT(tau), e = S.en(sT), vu = !!e.enVuelco, gol = (S.ev.impactos || []).filter(t => t <= sT).length;
     const H = cocheDe(e, { abolla: sm(0, 1, gol / 2), rotos: gol >= 2 ? 1 : 0 }); if (vu) { const k = Math.exp(-(sT - S.ev.grava) * 0.5); H.E.w = H.E.w.map(w => w * Math.max(k, 0.25)); }
     const cx = mix(e.x, Math.min(e.x, 36), 0.5), u = tau / PL.total, sh = sacudida(tau, 0.02);
@@ -130,7 +131,9 @@ function plano(n, tau) {
   else if (n === 9) { const S = sim('desliz'), sT = 1.2 + tau, e = S.en(sT), H = cocheDe(e, { color: [0.08, 0.22, 0.55] }), u = sm(0, 1, tau / PL.total);
     const zc = 118; Object.assign(P, look([16 - 4 * u, 1.6 - 0.3 * u, zc - mix(4, 1, u)], [mix(7, e.x, 0.7), 0.6, mix(zc - 30, e.z, 0.85)], mix(34, 26, u))); P.blurZ = 0.02;
     P.coches = [H, ...trafico(e.z, sT, { lejos: 260 })]; P.marcas = marcasDe(S, sT); humoNeumaticos(S, sT, P.particulas, { min: 0.4, k: 0.6 }); P.sT = sT; }
-  else if (n === 10) { const S = sim('correcto'), sT = 0.3 + tau * 1.0, e = S.en(sT); P.interior = a < 1.6 ? 'manos_firmes' : 'velocimetro'; P.vel = e.v * 3.6; P.tpms = 1; P.coche = cocheDe(e); P.u = a < 1.6 ? a / 1.6 : (a - 1.6) / 1.4; P.sT = sT; }
+  else if (n === 10) { const S = sim('correcto'), sT = 1.8 + tau, e = S.en(sT);   // manos firmes (1,1 s) · el pie sube despacio del acelerador (0,9 s) · la aguja baja hacia 90
+    P.interior = a < 1.1 ? 'manos_firmes' : a < 2.0 ? 'pedal_suelta' : 'velocimetro'; P.vel = e.v * 3.6; P.tpms = 1; P.dir = e.dir; P.coche = cocheDe(e); P.coches = [P.coche, ...trafico(e.z, sT)];
+    P.u = a < 1.1 ? a / 1.1 : a < 2.0 ? (a - 1.1) / 0.9 : (a - 2.0) / 2.5; P.sT = sT; }
   else if (n === 11) { const S = sim('correcto'), sT = 3.3 + tau, e = S.en(sT), H = cocheDe(e), u = tau / PL.total;
     Object.assign(P, look([e.x - mix(2.6, 2.2, u), 1.25, e.z - mix(8, 7, u)], [e.x + 0.4, 0.7, e.z + 3], 40)); P.blurZ = e.v / 120; P.coches = [H, ...trafico(e.z, sT)]; P.sT = sT; }
   else if (n === 12) { const S = sim('correcto'), sT = 7.3 + tau * 1.15, e = S.en(sT), on = tau > 0.8 && fract((tau - 0.8) * 1.5) < 0.5, H = cocheDe(e, { intermit: { izq: on, der: on } }), u = tau / PL.total;
