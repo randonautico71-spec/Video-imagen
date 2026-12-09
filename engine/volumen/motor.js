@@ -142,6 +142,7 @@ uniform vec3 uCol, uCam, uLdir, uLcol, uCielo, uSuelo, uBorde, uNiebla;
 uniform float uFade, uAlfa, uLint, uAmb, uEsp, uDureza, uBordeI, uEnv, uEmis, uFres, uTexel, uCorte, uT, uOlas;
 uniform vec3 uRef;
 uniform vec2 uNieblaR, uRep; uniform int uTipo; uniform bool uUsaMapa, uUsaSom;
+uniform int uNP; uniform vec3 uPp[6]; uniform vec3 uPc[6]; uniform float uPr[6];
 uniform sampler2D uMapa; uniform sampler2DShadow uSom;
 out vec4 o;
 vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
@@ -192,6 +193,10 @@ void main(){
   float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * uBordeI;
   vec3 L = lin(uLcol) * uLint;
   vec3 c = base * (hemi + L * d * s) + L * sp * s + lin(uBorde) * rim * (0.35 + 0.65 * s) + base * uEmis;
+  for (int i = 0; i < 6; i++) { if (i >= uNP) break;                     // luces de punto (lámparas, pantallas, ventanas)
+    vec3 Lp = uPp[i] - vW; float dd = length(Lp); Lp /= dd; float at = 1.0 / (1.0 + dd * dd / (uPr[i] * uPr[i])) * smoothstep(uPr[i] * 4.0, uPr[i] * 1.5, dd);
+    float dp = max(0.0, (dot(N, Lp) + uEnv) / (1.0 + uEnv)); vec3 Hp = normalize(Lp + V); float spp = pow(max(dot(N, Hp), 0.0), uDureza) * uEsp * step(0.0, dot(N, Lp));
+    c += (base * dp + spp) * uPc[i] * at; }
   if (uNieblaR.y > 0.0) c = mix(c, lin(uNiebla), smoothstep(uNieblaR.x, uNieblaR.y, distance(vW, uCam)));
   c = pow(c, vec3(1.0 / 2.2));
   o = vec4(c * a, a);
@@ -206,7 +211,7 @@ precision mediump float; in vec2 vU; uniform sampler2D uMapa; uniform float uCor
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
     gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aU'); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Programa: ' + gl.getProgramInfoLog(p));
-    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); }
     return { p, u };
   }
 
@@ -236,14 +241,16 @@ precision mediump float; in vec2 vU; uniform sampler2D uMapa; uniform float uCor
     g.bindVertexArray(null); m.__n = m.idx.length; m.__tipo = m.idx instanceof Uint32Array ? g.UNSIGNED_INT : g.UNSIGNED_SHORT; return m;
   }
   function textura(R, lienzo) {
-    if (lienzo.__tex && lienzo.__texG === R.g) return lienzo.__tex;
+    if (lienzo.__tex && lienzo.__texG === R.g) {   // lienzo animado (pantallas): si cambió lienzo.version, se vuelve a subir
+      if (lienzo.version !== lienzo.__texV) { const g = R.g; lienzo.__texV = lienzo.version; g.bindTexture(g.TEXTURE_2D, lienzo.__tex); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lienzo); g.generateMipmap(g.TEXTURE_2D); }
+      return lienzo.__tex; }
     const g = R.g, t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t);
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lienzo); g.generateMipmap(g.TEXTURE_2D);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.REPEAT); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, lienzo.repetirV ? g.REPEAT : g.CLAMP_TO_EDGE);
     if (R.aniso) g.texParameterf(g.TEXTURE_2D, R.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    lienzo.__tex = t; lienzo.__texG = g; return t;
+    lienzo.__tex = t; lienzo.__texG = g; lienzo.__texV = lienzo.version; return t;
   }
   function mapaSombras(R, tam) {
     if (R.som && R.som.tam === tam) return R.som;
@@ -299,6 +306,9 @@ precision mediump float; in vec2 vU; uniform sampler2D uMapa; uniform float uCor
     g.viewport(0, 0, W, H); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
     const P = R.prog, u = P.u; g.useProgram(P.p);
     g.uniformMatrix4fv(u.uVP, false, vp); g.uniformMatrix4fv(u.uLuz, false, luzVP); g.uniform3fv(u.uCam, cam.pos);
+    { const P = (o.puntos || []).slice(0, 6), pp = new Float32Array(18), pc = new Float32Array(18), pr = new Float32Array(6);
+      P.forEach((q, i) => { const c = col3(q.color || '#ffffff'), k = q.intensidad == null ? 1 : q.intensidad; for (let j = 0; j < 3; j++) { pp[i * 3 + j] = q.pos[j]; pc[i * 3 + j] = Math.pow(c[j], 2.2) * k; } pr[i] = q.radio || 2; });
+      g.uniform1i(u.uNP, P.length); g.uniform3fv(u.uPp, pp); g.uniform3fv(u.uPc, pc); g.uniform1fv(u.uPr, pr); }
     g.uniform3fv(u.uLdir, ldir); g.uniform3fv(u.uLcol, col3(A.luz.color)); g.uniform1f(u.uLint, A.luz.intensidad);
     g.uniform3fv(u.uCielo, col3(A.cielo)); g.uniform3fv(u.uSuelo, col3(A.suelo)); g.uniform1f(u.uAmb, A.ambiente);
     g.uniform1i(u.uUsaSom, usaSom ? 1 : 0); g.uniform1f(u.uTexel, texel); if (u.uT) g.uniform1f(u.uT, o.t || 0);
@@ -320,7 +330,7 @@ precision mediump float; in vec2 vU; uniform sampler2D uMapa; uniform float uCor
       else if (it.grupo === 3) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.depthMask(false); }
       else { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); }
       if (it.grupo === 3 && (mt.atraviesa !== false)) g.disable(g.DEPTH_TEST); else g.enable(g.DEPTH_TEST);
-      if (mt.dobleCara || tp === 'rayosx' || tp === 'sombra' || e.n.malla.abierta) g.disable(g.CULL_FACE); else { g.enable(g.CULL_FACE); g.cullFace(mt.dentro ? g.FRONT : g.BACK); }
+      if (mt.dobleCara || tp === 'rayosx' || tp === 'sombra' || e.n.malla.abierta) g.disable(g.CULL_FACE); else { g.enable(g.CULL_FACE); g.cullFace((!!mt.dentro) !== (!!o.espejo) ? g.FRONT : g.BACK); }   // espejo: escena reflejada (sentido de las caras invertido)
       const nm = M.normal(e.M);
       g.uniformMatrix4fv(u.uM, false, e.M); g.uniformMatrix3fv(u.uNM, false, nm);
       g.uniform3fv(u.uCol, col3(mt.color || '#cccccc')); g.uniform1f(u.uAlfa, it.alfa * (fuerzaX > 0 && fuerzaX < 1 && it.grupo !== 3 ? 1 - fuerzaX : 1));

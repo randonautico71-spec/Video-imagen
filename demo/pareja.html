@@ -1,0 +1,49 @@
+<!doctype html><html lang=es><meta charset=utf-8><title>Salón y pareja</title>
+<style>
+  @font-face{font-family:Fredoka;src:url(../assets/fonts/fredoka-latin.woff2) format('woff2');font-weight:300 700}
+  html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}
+</style><canvas id=c></canvas>
+<script src="../engine/core/rng.js"></script><script src="../engine/draw/util.js"></script><script src="../engine/design/tokens.js"></script><script src="../engine/motion/ease.js"></script>
+<script src="../engine/cache/atlas.js"></script><script src="../engine/core/stage.js"></script><script src="../engine/text/texto.js"></script>
+<script src="../engine/realismo/base.js"></script><script src="../engine/estilos/shorts.js"></script><script src="../engine/estilos/edicion.js"></script><script src="../engine/estilos/bocadillo.js"></script>
+<script src="../engine/volumen/motor.js"></script><script src="../engine/volumen/mallas.js"></script><script src="../engine/volumen/modelos.js"></script><script src="../engine/volumen/persona.js"></script>
+<script src="../engine/volumen/dormitorio.js"></script><script src="../engine/volumen/salon.js"></script><script src="../engine/volumen/personaje.js"></script>
+<script>
+/* Revisión del salón de noche, la pareja vestida y los bocadillos de papel (look-dev). renderAt(t), t en segundos.
+   ?modo=sala | apertura | bocadillo  &ss=1 (1 = 1080×1920) */
+const Q = new URLSearchParams(location.search), modo = Q.get('modo') || 'apertura', V = VE.vol;
+const esc = VE.crearEscenario({ formato: 'vertical', estilo: 'DARK', ss: parseFloat(Q.get('ss') || '1') });
+const AMB = { base: 'noche', luz: { dir: [0.51, 0.5, -0.7], color: '#ffc58a', intensidad: 0.42 }, cielo: '#2b2742', suelo: '#24160f', ambiente: 0.22, borde: { color: '#8fb0ff', intensidad: 0.4 } };
+function escena(t, o = {}) {
+  const h = [V.modelos.salon({ t, sinSuelo: o.sinSuelo, alfaSuelo: o.alfaSuelo })];
+  if (o.pareja) {
+    const res = Math.sin(t * 1.6);
+    h.push(V.modelos.personaje({ quien: 'ella', id: 'ella', t, pos: [-0.78, 0, 0.15], rot: [0, 0.1, 0], vel: 0.25 * Math.sin(t * 0.9),
+      pose: { hombro_d: 78 + 3 * res, codo_d: 12, abrir_d: 4, hombro_i: -8, codo_i: 22, tronco: 4, cuello: -4, mirar: -4 }, manos: { d: 'tendida', i: 0.35 }, cara: { sonrisa: -0.3, cejas: -0.6, mirada: [0.3, -0.2] } }));
+    h.push(V.modelos.personaje({ quien: 'el', id: 'el', t, pos: [0.78, 0, 0.15], rot: [0, Math.PI - 0.1, 0],
+      pose: { hombro_d: 38, codo_d: 112, abrir_d: 16, rotar_d: 30, hombro_i: 16, codo_i: 96, abrir_i: 34, tronco: -4, cuello: 6 }, manos: { d: 'agarre', i: 'puno' }, movil: 'd', giroMovil: 0, pantalla: { color: '#9fc4ff', brillo: 0.9 }, cara: { sonrisa: -0.5, cejas: 0.4, mirada: [0.4, -0.1] } }));
+  }
+  return V.nodo({ hijos: h });
+}
+function pintar(t) {
+  const x = esc.ctx, W = esc.W, H = esc.H; x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+  let cam, pareja = modo !== 'sala';
+  if (modo === 'sala') cam = V.camara({ pos: [-2.75 + t * 0.05, 1.45, 2.75], mira: [1.0, 1.05, -1.7], fov: 60 });
+  else { const a = 1.05 + t * 0.1; cam = V.camara({ pos: [Math.sin(a) * 3.3, 1.8, 0.15 + Math.cos(a) * 3.3], mira: [-0.1, 1.42, 0.15], fov: 66 }); }
+  const puntos = V.salon.luces('calida');
+  V.salon.ciudad(esc, cam, t, { relampago: 0 });
+  // reflejo en la tarima: la escena dada la vuelta bajo el suelo
+  V.render(esc, V.nodo({ esc: [1, -1, 1], hijos: [escena(t, { sinSuelo: true, pareja })] }), cam, { ambiente: AMB, puntos: puntos.map(p => Object.assign({}, p, { pos: [p.pos[0], -p.pos[1], p.pos[2]] })), espejo: true });
+  V.render(esc, escena(t, { pareja, alfaSuelo: 0.74 }), cam, { ambiente: AMB, puntos, sombras: { centro: [0, 0, 0], radio: 3.6, tam: 2048 } });
+  // polvo en el haz de la lámpara y destello anamórfico de la bombilla
+  const L = V.proyectar(esc, cam, [1.85, 1.62, -2.45]);
+  if (L.delante) { const r = VE.rng ? null : null; void r; x.save(); x.globalCompositeOperation = 'lighter';
+    const g = x.createLinearGradient(L.x - 260 * esc.k, L.y, L.x + 260 * esc.k, L.y); g.addColorStop(0, 'rgba(255,190,120,0)'); g.addColorStop(.5, 'rgba(255,200,140,.35)'); g.addColorStop(1, 'rgba(255,190,120,0)'); x.fillStyle = g; x.fillRect(L.x - 260 * esc.k, L.y - 2 * esc.k, 520 * esc.k, 4 * esc.k);
+    for (let i = 0; i < 70; i++) { const a = (i * 2.399) % 6.28, rr = ((i * 37) % 100) / 100, px = L.x + Math.cos(a) * rr * 220 * esc.k + Math.sin(t * 0.4 + i) * 12 * esc.k, py = L.y + 60 * esc.k + rr * 420 * esc.k + Math.cos(t * 0.3 + i) * 10 * esc.k;
+      x.fillStyle = `rgba(255,220,170,${0.12 + 0.2 * ((i * 13) % 7) / 7})`; x.beginPath(); x.arc(px, py, (1 + (i % 3)) * esc.k, 0, 6.3); x.fill(); } x.restore(); }
+  if (modo === 'bocadillo') { const ca = V.proyectar(esc, cam, [-0.78, 1.9, 0.15]); VE.bocadillo(esc, ca, t - 0.2, { escena: 'farola', w: 440, h: 300, dy: -210, dx: -60, semilla: 3 }); }
+  VE.ed.vineta(esc, {}); VE.ed.grano(esc, t, 0.05);
+}
+window.renderAt = (t) => { esc.abrir(); pintar(t); };
+window.ready = (async () => { await document.fonts.load('600 40px Fredoka'); window.renderAt(0); })();
+</script>
