@@ -5,7 +5,7 @@
    node render.cjs --plano N --tramos DIR --clip pNN.mp4                                   un MP4 por segundo (reanudable) + concat -c copy
    node render.cjs --etiquetas etq.js                                                      posiciones en pantalla (1080×1920) de las ruedas en P3
    node render.cjs --comprobar                                                             comprobación numérica (ruedas y suelo, bionda) en todos los planos
-   Calidad: Q.json { "1": {"ss": 2}, "8": {"ss": 1.25}, ... }  (por plano; por defecto --ss) */
+   Calidad: Q.json { "1": {"ss": 2}, "2": {"ss": 2, "ssInt": 1.5}, ... }  (por plano; ssInt = fotogramas de interior; por defecto --ss) */
 const { Worker, isMainThread, parentPort } = require('worker_threads');
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
 const rend = (P, w, h, filas) => { if (P.interior) return require('./interior.js').trazar(P, w, h, filas); return require('./cgi.js').trazar(P, w, h, filas, P.t); };
@@ -19,6 +19,7 @@ const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--
 const PL = require('./plan.js'), FPS = +opt('fps', 30), WOUT = +opt('w', 720), HOUT = Math.round(WOUT * 16 / 9), NW = +opt('hilos', os.cpus().length);
 const CAL = opt('calidad') ? JSON.parse(fs.readFileSync(opt('calidad'), 'utf8')) : {};
 const calidad = (n) => Object.assign({ ss: +opt('ss', 1.5) }, CAL[String(n)] || {});
+const ssDe = (n, tau, q) => (q.ssInt && PL.plano(n, tau).interior) ? q.ssInt : q.ss;   // los insertos de interior pueden llevar otra calidad
 const nfr = (n) => Math.round(PL.PLANOS[n].total * FPS);
 if (args.includes('--etiquetas')) {
   const E = require('./cgi.js'), CO = require('./coche.js'), W = 1080, H = 1920, o = {};
@@ -58,13 +59,13 @@ function frame(n, tau, ss) {
 function guardar(r, f) { const s = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${r.w}x${r.h}`, '-i', '-', '-vf', `scale=${WOUT}:${HOUT}:flags=lanczos`, f], { input: Buffer.from(r.out.buffer), maxBuffer: 1 << 30 }); if (s.status) throw new Error('ffmpeg: ' + s.stderr); }
 (async () => {
   if (opt('stills')) { const dir = opt('salida'); fs.mkdirSync(dir, { recursive: true }); const tabla = [];
-    for (const it of opt('stills').split(',')) { const [n, tau] = it.split(':').map(Number), q = calidad(n), t0 = Date.now(), r = await frame(n, tau, q.ss), f = path.join(dir, `p${String(n).padStart(2, '0')}_${tau.toFixed(2)}.png`); guardar(r, f);
-      const sg = (Date.now() - t0) / 1000; tabla.push({ plano: n, tau, ss: q.ss, s: +sg.toFixed(1) }); console.log(`P${n} τ=${tau}  ss ${q.ss}  ${sg.toFixed(1)} s  -> ${f}`); }
+    for (const it of opt('stills').split(',')) { const [n, tau] = it.split(':').map(Number), q = calidad(n), t0 = Date.now(), r = await frame(n, tau, ssDe(n, tau, q)), f = path.join(dir, `p${String(n).padStart(2, '0')}_${tau.toFixed(2)}.png`); guardar(r, f);
+      const sg = (Date.now() - t0) / 1000; tabla.push({ plano: n, tau, ss: ssDe(n, tau, q), s: +sg.toFixed(1) }); console.log(`P${n} τ=${tau}  ss ${ssDe(n, tau, q)}  ${sg.toFixed(1)} s  -> ${f}`); }
     fs.writeFileSync(path.join(dir, 'tiempos_fotograma.json'), JSON.stringify(tabla, null, 1)); pool.forEach(x => x.terminate()); return; }
   if (opt('fotogramas')) { const n = +opt('plano'), dir = opt('fotogramas'); fs.mkdirSync(dir, { recursive: true }); const N = nfr(n), q = calidad(n), tope = +opt('max-min', 8) * 60000, t0 = Date.now(); let hechos = 0, med = 0;
     for (let i = 0; i < N; i++) { const f = path.join(dir, `f${String(i).padStart(5, '0')}.png`); if (fs.existsSync(f)) continue;
       if (hechos && Date.now() - t0 + med * 1.15 > tope) { console.log(`PARADA por tiempo: ${hechos} fotogramas en ${((Date.now() - t0) / 60000).toFixed(1)} min; relanzar para seguir`); break; }
-      const t1 = Date.now(), r = await frame(n, i / FPS, q.ss); guardar(r, f + '.part.png'); fs.renameSync(f + '.part.png', f); hechos++; med = (Date.now() - t0) / hechos;
+      const t1 = Date.now(), r = await frame(n, i / FPS, ssDe(n, i / FPS, q)); guardar(r, f + '.part.png'); fs.renameSync(f + '.part.png', f); hechos++; med = (Date.now() - t0) / hechos;
       if (hechos % 10 === 0) console.log(`P${n} f${i} ${((Date.now() - t1) / 1000).toFixed(1)} s`); }
     const faltan = []; for (let i = 0; i < N; i++) if (!fs.existsSync(path.join(dir, `f${String(i).padStart(5, '0')}.png`))) faltan.push(i);
     console.log(`P${n}: hechos ${hechos} · faltan ${faltan.length} de ${N}`); pool.forEach(x => x.terminate()); }

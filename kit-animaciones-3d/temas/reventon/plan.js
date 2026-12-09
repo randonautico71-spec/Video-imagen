@@ -123,13 +123,13 @@ function plano(n, tau) {
     const cx = mix(e.x, Math.min(e.x, 36), 0.5), u = tau / PL.total, sh = sacudida(tau, 0.02);
     Object.assign(P, look([Math.max(e.x + 10.5, 19.5) + sh[0], 1.0 + 0.2 * sm(0.3, 1, u) + sh[1], e.z - mix(2.5, 5, u)], [e.x - 0.3, 1.35 + Math.max(0, e.alt) * 0.5, e.z + 0.3], 60)); P.blurZ = 0.05;
     P.coches = [H, ...trafico(e.z, sT, { lejos: 260 })]; P.marcas = marcasDe(S, sT).concat(surcoVuelco(S, sT)); polvoVuelco(S, sT, P.particulas); P.cruz = sm(0.3, 0.6, a); P.sT = sT; P.ritmo = P7.ritmo(sT); }
-  else if (n === 8) { P.n8 = true; const sT = tau, L = [], zc = 33.3 * sT; let ii = 0;
+  else if (n === 8) { P.n8 = true; const sT = tau, L = [], zc = 20 + 22 * sT; let ii = 0;
     for (const lane of [1.75, 5.25]) for (let k = 0; k < 10; k++) { const i = ii++, pierde = [0, 2, 3, 5, 7, 8, 11, 13, 14, 16, 18].includes(i), tipo = pierde ? ['trompo', 'desliz', 'tiron2'][i % 3] : 'recto';
       const z0 = -95 + k * 21 + (lane > 3 ? 10 : 0), S = tipo === 'trompo' ? sim('trompo', { x0: lane, z0, mu: 1.0 + 0.04 * h1(i) }) : tipo === 'desliz' ? sim('desliz', { x0: lane, z0 }) : tipo === 'tiron2' ? sim('tiron', { x0: lane, z0, tb: 0.3, arrastre: 0.5 }) : sim('correcto', { x0: lane, z0 });
       const e = S.en(sT + 0.5); L.push(cocheDe(e, { color: PINT[i % PINT.length], simple: true })); }
-    Object.assign(P, look([-34, 120, zc - 60], [4, 0, zc + 20], 46)); P.coches = L; P.blurZ = 0; P.sT = sT; }
-  else if (n === 9) { const S = sim('desliz'), sT = 1.2 + tau, e = S.en(sT), H = cocheDe(e, { color: [0.08, 0.22, 0.55] }), u = sm(0, 1, tau / PL.total);
-    const zc = 118; Object.assign(P, look([16 - 4 * u, 1.6 - 0.3 * u, zc - mix(4, 1, u)], [mix(7, e.x, 0.7), 0.6, mix(zc - 30, e.z, 0.85)], mix(34, 26, u))); P.blurZ = 0.02;
+    Object.assign(P, look([-30, 105, zc - 50], [17, 0, zc + 14], 50)); P.coches = L;   /* carretera en la diagonal de abajo a la izquierda: el centro queda libre para el «55 %» */ P.blurZ = 0; P.sT = sT; }
+  else if (n === 9) { const S = sim('desliz', { z0: -60 }), sT = 1.2 + tau, e = S.en(sT), H = cocheDe(e, { color: [0.08, 0.22, 0.55] }), u = sm(0, 1, tau / PL.total);
+    Object.assign(P, look([mix(15, 13, u), mix(1.7, 1.4, u), e.z - mix(38, 16, u)], [e.x - 0.5, 0.6, e.z + 1.5], mix(30, 34, u))); P.blurZ = 0.02;   /* desde el lado del arcén, a media distancia, acercándose */
     P.coches = [H, ...trafico(e.z, sT, { lejos: 260 })]; P.marcas = marcasDe(S, sT); humoNeumaticos(S, sT, P.particulas, { min: 0.4, k: 0.6 }); P.sT = sT; }
   else if (n === 10) { const S = sim('correcto'), sT = 1.8 + tau, e = S.en(sT);   // manos firmes (1,1 s) · el pie sube despacio del acelerador (0,9 s) · la aguja baja hacia 90
     P.interior = a < 1.1 ? 'manos_firmes' : a < 2.0 ? 'pedal_suelta' : 'velocimetro'; P.vel = e.v * 3.6; P.tpms = 1; P.dir = e.dir; P.coche = cocheDe(e); P.coches = [P.coche, ...trafico(e.z, sT)];
