@@ -11,7 +11,7 @@ const ROJO = [0.62, 0.025, 0.02], GRAFITO = [0.05, 0.075, 0.13], PINT = [[0.82, 
 const HALO = { rojo: [3.4, 0.22, 0.12], ambar: [3.2, 1.7, 0.12], verde: [0.3, 2.7, 0.6] };
 const LADO_PL = { izq: -1, cen: 0, der: 1 };
 const PLANOS = {
-  1: { dur: 2.0, m0: 0.5, ini: 0.0, nombre: 'golpe_cruce', claves: { agresor_entra: 0.5 } },
+  1: { dur: 2.0, m0: 0.5, ini: 0.0, nombre: 'golpe_cruce', claves: { agresor_entra: 1.8 } },
   2: { dur: 2.3, m0: 0.5, ini: 2.0, nombre: 'impacto_derecho', claves: { golpe: 1.5 } },
   3: { dur: 3.7, m0: 0.5, ini: 4.3, nombre: 'comparacion_lado_centro', claves: { golpe: 1.3 } },
   4: { dur: 3.7, m0: 0.0, ini: 8.0, nombre: 'hueco_medido', claves: { hueco_medido: 1.6 } },
@@ -20,7 +20,7 @@ const PLANOS = {
   7: { dur: 3.3, m0: 0.5, ini: 20.7, nombre: 'golpe_doble', claves: { golpe: 1.3 } },
   8: { dur: 5.7, m0: 0.5, ini: 24.0, nombre: 'frontal_camion', claves: { golpe: 1.7 } },
   9: { dur: 3.0, m0: 0.0, ini: 29.7, nombre: 'circula_tranquilo', claves: {} },
-  10: { dur: 3.0, m0: 0.5, ini: 32.7, nombre: 'cruce_sin_choque', claves: { frenazo: 0.9 } },
+  10: { dur: 3.0, m0: 0.5, ini: 32.7, nombre: 'cruce_sin_choque', claves: { frenazo: 1.4, agresor_pasa: 2.3 } },
   11: { dur: 4.6, m0: 0.0, ini: 35.7, nombre: 'final_cruce', claves: {} },
 };
 for (const k in PLANOS) PLANOS[k].total = PLANOS[k].m0 + PLANOS[k].dur + 1.5;
