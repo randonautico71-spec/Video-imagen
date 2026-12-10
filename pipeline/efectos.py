@@ -21,7 +21,8 @@ Se declaran en meta.json y se colocan por palabra (tiempos de voz-importar) o po
   modo       : variantes de algunos tipos (motor: paso | ralenti | arranque | interior).
 
 Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo choque | seco), mar, viento, lluvia, sirena, latido, tono_llamada, click, zumbido,
-  pop (burbuja de papel que estalla, ~0,15 s), burbuja (glups bajo el agua; "grave": true = burbujas grandes y lentas), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto).
+  pop (burbuja de papel que estalla, ~0,15 s), burbuja (glups bajo el agua; "grave": true = burbujas grandes y lentas), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto),
+  chirrido (chirrido de chapa corto, ~0,7 s: puerta que se arruga y roza tras un golpe; ponerlo 0,05 s despues del golpe).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
 from pathlib import Path
@@ -312,12 +313,43 @@ def zumbido(rng, dur=1.5, **_):
     return _norm(np.stack([xl * l, xr * r], 1))
 
 
+def _reson(x, f, q):
+    """Resonador de dos polos (modo de vibracion de una chapa) a f Hz con factor de calidad q."""
+    r = np.exp(-np.pi * f / (q * SR)); w = 2 * np.pi * f / SR
+    return lfilter([1 - r], [1, -2 * r * np.cos(w), r * r], x)
+
+
+def chirrido(rng, dur=0.7, **_):
+    """Chirrido de chapa: la puerta de un coche arrugandose y rozando contra otra carroceria tras un golpe (corto, ~0,7 s).
+    Friccion de adherencia-deslizamiento (stick-slip): tren de pulsos irregulares a 90-160 Hz que excita los modos de la chapa
+    (resonadores inarmonicos de 0,6 a 4,7 kHz) y se frena al final; un chillido agudo inestable que baja de tono; crujidos
+    sueltos de pliegue (chasquidos metalicos); y un gemido grave de la chapa al doblarse. Sin cristales (eso es el golpe)."""
+    t = _t(dur); n = len(t); u = t / dur
+    vel = np.clip(1 - u, 0, 1) ** 0.7 * np.minimum(1, t / 0.02)                 # velocidad del roce: arranca en seco y se frena
+    fsl = (90 + 70 * vel) * (1 + 0.12 * _lp(rng.standard_normal(n), 30) * 6)       # frecuencia de los saltos stick-slip
+    ph = np.cumsum(fsl) / SR; pulsos = np.diff(np.floor(ph), prepend=0) > 0
+    exc = pulsos * rng.uniform(.4, 1, n) + 0.15 * _ruido(rng, dur) * vel
+    modos = ((640, 22, .5), (1130, 30, .6), (1710, 40, .55), (2390, 45, .45), (3170, 55, .35), (4650, 60, .2))
+    chapa = sum(a * _reson(exc, f * rng.uniform(.97, 1.03), q) for f, q, a in modos) * vel
+    f0 = (1900 - 700 * u + 180 * _lp(rng.standard_normal(n), 12) * 8) * (1 + 0.02 * np.sin(2 * np.pi * 31 * t))
+    chillido = (np.sin(_fase(f0)) + 0.35 * np.sin(_fase(f0 * 2.13))) * 0.22 * vel ** 1.5 * (0.6 + 0.4 * np.sin(2 * np.pi * 9 * t) ** 2)
+    cruj = np.zeros(n)
+    for _k in range(int(9 + 6 * dur)):
+        i = int(rng.uniform(0, 0.8) * n); d = int(0.012 * SR); e = _ruido(rng, 0.012) * np.exp(-np.arange(d) / (0.0025 * SR))
+        cruj[i:i + d] += e[:max(0, min(d, n - i))] * rng.uniform(.3, 1) * (1 - i / n)
+    cruj = _reson(cruj, rng.uniform(2000, 2600), 18) + 0.6 * _reson(cruj, rng.uniform(3300, 3900), 25)
+    gemido = _reson(_ruido(rng, dur) * vel, 210 + 60 * rng.random(), 35) * 0.5 + 0.2 * np.sin(_fase(170 - 50 * u)) * vel
+    x = _hp(chapa, 300) * 1.0 + chillido + cruj * 0.5 + gemido * 0.6
+    return _norm(np.tanh(_norm(x) * 1.6)) * _env(n, 0.004, 0.18)
+
+
 TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por defecto)
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
     'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
-    'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14)}
+    'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14),
+    'chirrido': (chirrido, 0.7, -10)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
