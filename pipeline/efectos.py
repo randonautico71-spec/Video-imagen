@@ -23,6 +23,7 @@ Se declaran en meta.json y se colocan por palabra (tiempos de voz-importar) o po
 Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo choque | seco), mar, viento, lluvia, sirena, latido, tono_llamada, click, zumbido,
   pop (burbuja de papel que estalla, ~0,15 s), burbuja (glups bajo el agua; "grave": true = burbujas grandes y lentas), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto),
   chirrido (chirrido de chapa corto, ~0,7 s: puerta que se arruga y roza tras un golpe; ponerlo 0,05 s despues del golpe).
+  ventilador (soplador del climatizador del coche por las rejillas, ~4 s; modo arranca | continuo | para; suave, -18 dB bajo la voz).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
 from pathlib import Path
@@ -343,13 +344,35 @@ def chirrido(rng, dur=0.7, **_):
     return _norm(np.tanh(_norm(x) * 1.6)) * _env(n, 0.004, 0.18)
 
 
+def ventilador(rng, dur=4.0, modo='arranca', **_):
+    """Ventilador del climatizador de un coche (soplador centrifugo bajo el salpicadero) soplando aire por las rejillas.
+    Soplo de banda ancha (aire que sale por las lamas: ruido rosa filtrado 180-5000 Hz con una joroba hacia 700 Hz), el tono de paso
+    de las palas (rueda de ~34 alabes a ~38 vueltas/s = ~1,3 kHz, muy suave y algo inestable), el zumbido del motor electrico (~2x la
+    rotacion) y un leve batido lento del caudal. modo: arranca (sube de vueltas en ~0,6 s, por defecto) | continuo | para (baja al final)."""
+    t = _t(dur); n = len(t); u = t / dur
+    if modo == 'continuo': vel = np.ones(n)
+    elif modo == 'para': vel = np.clip(1 - np.maximum(0, t - (dur - 0.9)) / 0.9, 0, 1) ** 1.5
+    else: vel = 1 - np.exp(-t / 0.22)
+    vel = vel * (1 + 0.025 * _lp(rng.standard_normal(n), 3) * 12)                          # pequeñas variaciones de vueltas
+    out = []
+    for lado in range(2):
+        r = _ruido(rng, dur); rosa = _lp(r, 1200) * 1.4 + _lp(r, 300) * 0.8 + _lp(r, 4000) * 0.2       # aproximacion a ruido rosa
+        soplo = _bp(rosa, 180, 5000) * 0.7 + _bp(rosa, 450, 1100) * 0.6 + _bp(r, 3500, 9000) * 0.05
+        soplo *= (0.35 + 0.65 * vel ** 2) * (1 + 0.08 * np.sin(2 * np.pi * (0.7 + 0.2 * lado) * t + lado))
+        frot = 38 * vel; bpf = 34 * frot
+        palas = (np.sin(_fase(bpf)) * 0.05 + np.sin(_fase(bpf * 2)) * 0.015) * vel ** 2 * (1 + 0.3 * _lp(rng.standard_normal(n), 20) * 5)
+        motor = (np.sin(_fase(2 * frot * 3.7)) * 0.02 + np.sin(_fase(2 * frot * 7.4)) * 0.008) * vel
+        out.append(_norm(soplo) * 0.85 + palas + motor)
+    return _norm(np.stack(out, 1)) * _env(n, 0.03, 0.35)[:, None]
+
+
 TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por defecto)
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
     'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
     'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14),
-    'chirrido': (chirrido, 0.7, -10)}
+    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
@@ -415,7 +438,7 @@ def demo(ruta):
     """Todos los efectos seguidos, con 0,6 s de silencio entre ellos, para escucharlos."""
     rng = np.random.default_rng(1); trozos = []
     for nombre, (_, d0, _) in TIPOS.items():
-        modos = ('paso', 'arranque', 'ralenti', 'interior') if nombre == 'motor' else (None,)
+        modos = ('paso', 'arranque', 'ralenti', 'interior') if nombre == 'motor' else ('arranca', 'para') if nombre == 'ventilador' else (None,)
         for m in modos:
             x = sintetizar(nombre, rng, **({'modo': m} if m else {})); trozos += [_norm(x, 0.7), np.zeros((int(0.6 * SR), 2))]
             print(f'{nombre}{" (" + m + ")" if m else ""}: {len(x) / SR:.1f} s')
