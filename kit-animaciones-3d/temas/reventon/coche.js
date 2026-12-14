@@ -59,7 +59,7 @@ function ruedaLocal(k, x, y, z, E) {   // -> [radial-plano u (hacia delante), v 
   const [wx, wz] = RUEDAS[k], comp = E && E.comp ? E.comp[k] : 0, rev = k === 1 ? (E && E.reventon || 0) : 0;
   const cy = DIM.R - 0.075 * rev + comp, s = wx > 0 ? 1 : -1;
   let px = x - wx, pz = z - wz, py = y - cy;
-  const dirv = (k < 2 && E && E.dir) ? E.dir : 0; if (dirv) { const c = Math.cos(dirv), sn = Math.sin(dirv), nx = px * c - pz * sn, nz = px * sn + pz * c; px = nx; pz = nz; }
+  const dirv = k < 2 && E ? (E.dirs && E.dirs[k] != null ? E.dirs[k] : (E.dir || 0)) : 0;   /* E.dirs: dirección de cada rueda (p. ej. una rota y torcida) */ if (dirv) { const c = Math.cos(dirv), sn = Math.sin(dirv), nx = px * c - pz * sn, nz = px * sn + pz * c; px = nx; pz = nz; }
   return { u: pz, v: py, w: px * s, rev, cy };
 }
 function sdRueda(k, x, y, z, E) {

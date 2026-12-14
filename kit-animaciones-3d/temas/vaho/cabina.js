@@ -64,15 +64,16 @@ const OCUP = {
 function respira(o, t) { const u = fract(t / o.resp + o.fase / o.resp), r = u < 0.42 ? sm(0, 0.42, u) : 1 - sm(0.42, 0.9, u); return { r, vaho: u > 0.42 && u < 0.92 ? Math.sin(Math.PI * (u - 0.42) / 0.5) : 0, u }; }
 function geomOcupante(o, t) {   // puntos del esqueleto en coordenadas del coche
   const R = respira(o, t), up = [0, Math.cos(o.inc), -Math.sin(o.inc)], fw = [0, Math.sin(o.inc), Math.cos(o.inc)], H = [o.x, o.y, o.z];
-  const hom = add(H, mul(up, o.alto)), cuello = add(hom, mul(up, 0.07)), cabeza = add(add(cuello, [0, 0.12, 0.03]), [0, 0.004 * R.r, 0]);
+  const hom = add(H, mul(up, o.alto)), cuello = add(hom, mul(up, 0.07)), cb = o.cabeceo || 0, cabeza = add(add(cuello, [0, 0.12 * Math.cos(cb) - 0.03 * Math.sin(cb), 0.03 * Math.cos(cb) + 0.12 * Math.sin(cb)]), [0, 0.004 * R.r, 0]);   // cabeceo: la cabeza gira hacia delante sobre el cuello
   const hI = add(hom, [-0.185, -0.015, 0]), hD = add(hom, [0.185, -0.015, 0]);
   const rodI = [o.x - 0.11, o.y + 0.07, o.z + 0.46], rodD = [o.x + 0.11, o.y + 0.07, o.z + 0.46], tobI = [o.x - 0.12, PISO + 0.1, o.z + 0.56], tobD = [o.x + 0.12, PISO + 0.1, o.z + 0.56];
   let manos, codos;
   if (o.conductor) { manos = [add(VOL.c, add(mul(VOL.e1, -VOL.R + 0.01), mul(VOL.n, 0.03))), add(VOL.c, add(mul(VOL.e1, VOL.R - 0.01), mul(VOL.n, 0.03)))];
-    codos = [ik(hI, manos[0], 0.3, 0.29, [-1, -1.2, 0]), ik(hD, manos[1], 0.3, 0.29, [1, -1.2, 0])]; }
+    if (o.manos) manos = manos.map((m, k) => o.manos[k] || m);                                                      // una mano puede soltar el volante (radio, frotarse los ojos)
+    codos = [ik(hI, manos[0], 0.3, 0.29, (o.polos && o.polos[0]) || [-1, -1.2, 0]), ik(hD, manos[1], 0.3, 0.29, (o.polos && o.polos[1]) || [1, -1.2, 0])]; }
   else { manos = [[o.x - 0.07, o.y + 0.13, o.z + 0.27], [o.x + 0.07, o.y + 0.13, o.z + 0.29]]; codos = [ik(hI, manos[0], 0.3, 0.29, [-0.5, -1, -0.6]), ik(hD, manos[1], 0.3, 0.29, [0.5, -1, -0.6])]; }
   const boca = add(cabeza, [0, -0.045, 0.092]);
-  return { R, up, fw, H, hom, cuello, cabeza, hI, hD, rodI, rodD, tobI, tobD, manos, codos, boca,
+  return { R, up, fw, H, hom, cuello, cabeza, cb, hI, hD, rodI, rodD, tobI, tobD, manos, codos, boca,
     caja: [o.x - 0.36, PISO - 0.02, o.z - 0.3, o.x + 0.36, cabeza[1] + 0.16, o.z + 0.75],
     // esferas que envuelven cada grupo (para no evaluar lo que no puede estar más cerca)
     esf: { tronco: [add(H, mul(up, o.alto * 0.48)), o.alto * 0.5 + 0.2], brazo: [0, 1].map(k => { const A = k ? hD : hI, Wm = manos[k]; return [mul(add(A, Wm), 0.5), 0.5 * len(sub(A, Wm)) + 0.2]; }),
@@ -104,12 +105,12 @@ function sdOcupante(G, o, q, dmax = 9) {
   // cuello, bufanda (rodete + caída)
   if (!fuera(q, ES.cuello, d)) {
   const cu = capsula(q, G.hom, G.cuTop, 0.052, 0.048); if (cu < d) { d = cu; id = 42; }
-  { const c = G.bufC, w = sub(q, c), rr = Math.hypot(w[0], w[2] - 0.005), buf = Math.hypot(rr - 0.075, (w[1]) * 1.1) - 0.04;
+  if (o.bufanda) { const c = G.bufC, w = sub(q, c), rr = Math.hypot(w[0], w[2] - 0.005), buf = Math.hypot(rr - 0.075, (w[1]) * 1.1) - 0.04;
     const cola = rbox(x - c[0] - 0.05, y - c[1] + 0.14, z - (c[2] + 0.11 - 0.06 * sm(c[1] - 0.25, c[1], y)), 0.04, 0.13, 0.014, 0.012);
     const bf = smin(buf, cola, 0.02); if (bf < d) { d = bf; id = 41; } } }
   // cabeza: elipsoide con mandíbula, nariz y orejas
-  const hc = G.cabeza, a = sub(q, hc);
-  if (Math.hypot(a[0], a[1], a[2]) < 0.2 + d) {
+  const hc = G.cabeza; let a = sub(q, hc); if (G.cb) { const c = Math.cos(G.cb), s = Math.sin(G.cb); a = [a[0], a[1] * c + a[2] * s, a[2] * c - a[1] * s]; }   // marco de la cabeza (cabeceo)
+  if (!o.sinCabeza && Math.hypot(a[0], a[1], a[2]) < 0.2 + d) {
     let ca = sdEll(a[0], a[1], a[2], 0.078, 0.1, 0.092);
     ca = smin(ca, sdEll(a[0], a[1] + 0.05, a[2] - 0.022, 0.06, 0.06, 0.07), 0.03);                                    // mandíbula
     ca = smin(ca, sdEll(a[0], a[1] + 0.005, a[2] - 0.09, 0.013, 0.022, 0.018), 0.01);                                 // nariz
@@ -123,7 +124,7 @@ function sdOcupante(G, o, q, dmax = 9) {
   return { d, id };
 }
 function materialOcupante(o, G, id, q, n) {
-  const a = sub(q, G.cabeza);
+  let a = sub(q, G.cabeza); if (G.cb) { const c = Math.cos(G.cb), s = Math.sin(G.cb); a = [a[0], a[1] * c + a[2] * s, a[2] * c - a[1] * s]; }
   if (id === 42 && a[2] > 0.055 && Math.abs(a[1]) < 0.06) {
     for (const s of [-1, 1]) if (Math.hypot(a[0] - s * 0.031, (a[1] - 0.014) * 1.3) < 0.0105) return { alb: [0.02, 0.018, 0.016], spec: 1.4, rough: 200, coat: 0.5 };   // ojos
     if (Math.abs(a[1] + 0.046) < 0.005 + 0.005 * G.R.vaho && Math.abs(a[0]) < 0.019 && a[2] > 0.07) return { alb: [0.3, 0.12, 0.1], spec: 0.3, rough: 30 };                   // boca
@@ -202,13 +203,13 @@ function sdCabina(x, y, z, S) {
     const po = Math.min(Math.hypot(x, y - 0.69, z - 0.08) - 0.028, capsula(q, [0, 0.6, 0.06], [0, 0.68, 0.075], 0.011, 0.009)); if (po < d) { d = po; K.id = 11; } }
   if (bb(x, y, z, [-0.15, 1.2, 0.55, 0.15, 1.42, 0.72]) < d) { const rv = smin(rbox(x, y - 1.26, z - 0.63, 0.12, 0.034, 0.014, 0.012), Math.max(Math.hypot(x, z - 0.66) - 0.011, 1.29 - y), 0.01); if (rv < d) { d = rv; K.id = 15; } }
   // --- asientos delanteros y banqueta
-  for (const o of [OCUP.conductor, OCUP.copiloto]) { if (bb(x, y, z, [o.x - 0.3, PISO, o.z - 0.5, o.x + 0.3, 1.45, o.z + 0.5]) > d) continue; const a = asientoDelantero(o.x, o.z, o.y, o.inc, q); if (a < d) { d = a; K.id = 12; } }
+  for (const o of [OCUP.conductor, OCUP.copiloto]) { if (bb(x, y, z, [o.x - 0.3, PISO, o.z - 0.5, o.x + 0.3, 1.45, o.z + 0.5]) > d) continue; const a = asientoDelantero(o.x, o.z, o.y, o === OCUP.conductor && S.reclina != null ? S.reclina : o.inc, q); if (a < d) { d = a; K.id = 12; } }
   if (bb(x, y, z, [-0.78, PISO, -1.62, 0.78, 1.35, -0.7]) < d) { const zH = -1.22, yH = 0.49, inc = 0.33, up = [0, Math.cos(inc), -Math.sin(inc)], fw = [0, Math.sin(inc), Math.cos(inc)];
     const cojin = rbox(x, y - (yH - 0.1), z - (zH + 0.15), 0.7, 0.08, 0.27, 0.07), v = [x, y - yH, z - zH], ly = dot(v, up), lz = dot(v, fw);
     let resp = rbox(x, ly - 0.32, lz + 0.18, 0.7, 0.33, 0.07, 0.06); for (const s of [-0.4, 0.4]) resp = Math.min(resp, rbox(x - s, ly - 0.78, lz + 0.15, 0.12, 0.08, 0.045, 0.035));
     const base = rbox(x, y - PISO - 0.08, z - (zH + 0.12), 0.7, 0.09, 0.25, 0.03); const bq = Math.min(smin(cojin, resp, 0.05), base); if (bq < d) { d = bq; K.id = 12; } }
   // --- ocupantes
-  for (const G of S.geo || []) { if (bb(x, y, z, G.caja) > d) continue; const r = sdOcupante(G, G.o, q, d); if (r.d < d) { d = r.d; K.id = r.id; K.occ = G; } }
+  for (const G of S.geo || []) { if (bb(x, y, z, G.caja) > d) continue; const r = (G.o.sd || sdOcupante)(G, G.o, q, d); if (r.d < d) { d = r.d; K.id = r.id; K.occ = G; } }
   // --- dedo índice que pulsa un botón (mano cerrada con el índice extendido)
   if (S.dedo && S.dedo.a > 0) { const D = S.dedo, pu = deMando([BOTONES[D.boton], 0, 0.006 + (1 - D.a) * 0.0 + D.sep]), dir = nrm(sub(pu, D.desde)), y0 = add(pu, mul(dir, -0.012));
     const nud = add(y0, mul(dir, -0.085)), dd = Math.min(capsula(q, y0, nud, 0.0085, 0.01), sdEll(...sub(q, add(nud, mul(dir, -0.04))), 0.045, 0.035, 0.05), capsula(q, add(nud, mul(dir, -0.06)), add(nud, mul(dir, -0.3)), 0.032, 0.04));
@@ -245,7 +246,7 @@ function sdClima(x, y, z, S) {
 }
 function material(id, q, n, S) {
   const [x, y, z] = q;
-  if (id >= 40) { const G = K.occ; if (!G) return { alb: [0.5, 0.4, 0.35], spec: 0.3, rough: 20 }; return materialOcupante(G.o, G, id, q, n); }
+  if (id >= 40) { const G = K.occ; if (!G) return { alb: [0.5, 0.4, 0.35], spec: 0.3, rough: 20 }; return (G.o.mat || materialOcupante)(G.o, G, id, q, n); }
   switch (id) {
     case 1: return { alb: [0.045, 0.045, 0.05], spec: 0.5, rough: 35, coat: 0.05, txt: 1 };
     case 2: return { alb: [0.035, 0.035, 0.038], spec: 0.35, rough: 25, coat: 0.03, txt: 1 };
@@ -298,4 +299,4 @@ function cuadro(q, S) { const a = q[0] + 0.37, b = q[1] - 0.895; let e = [0.004,
   return S.encendido === 0 ? [0.002, 0.002, 0.003] : e; }
 function pantalla(q, S) { if (S.encendido === 0) return [0.002, 0.002, 0.003]; const a = q[0] / 0.13, b = (q[1] - 0.93) / 0.065, g = 0.06 + 0.03 * b; return [g * 0.7, g * 0.9, g * 1.2]; }
 const CAJA = [-0.82, PISO - 0.02, -1.7, 0.82, 1.43, 1.3];
-module.exports = { sdCabina, material, K, OCUP, geomOcupante, respira, VOL, MANDO, BOTONES, deMando, aMando, CLIMA, SALIDAS, REJ_DESEMP, PISO, PARAB, ZPB, CAJA, sdClima };
+module.exports = { sdCabina, material, K, OCUP, geomOcupante, sdOcupante, materialOcupante, ik, respira, VOL, MANDO, BOTONES, deMando, aMando, CLIMA, SALIDAS, REJ_DESEMP, PISO, PARAB, ZPB, CAJA, sdClima };
