@@ -244,6 +244,8 @@ const LUG = {
     h.push(AT.muro({ desde: [-13.5, 12], hasta: [-13.5, -220], alto: 3.6 }));
     const r = AT.rng(17);
     for (let i = 0; i < 150; i++) { const z = 4 - i * 1.6 - r() * 3, lado = i % 2 === 0 ? 1 : -1, x = lado < 0 ? -16 - r() * 18 : 11 + r() * 14, tp = r() < .22 ? 'pino' : (r() < .3 ? 'alto' : 'frondoso'); h.push(AT.arbolPlano({ pos: [x, 0, z], alto: (tp === 'pino' ? 11 : 8) * (.75 + r() * .5), tipo: tp, semilla: i })); }
+    for (let i = 0; i < 90; i++) { const z = -30 - i * 2.2 - r() * 2, x = 14 + r() * 40, tp = r() < .25 ? 'pino' : 'frondoso'; h.push(AT.arbolPlano({ pos: [x, 0, z], alto: (tp === 'pino' ? 12 : 9) * (.7 + r() * .6), tipo: tp, semilla: 200 + i })); }   // linea de arboles al fondo a la derecha
+    for (let i = 0; i < 60; i++) { const z = -60 - i * 2.6 - r() * 2, x = -36 - r() * 30; h.push(AT.arbolPlano({ pos: [x, 0, z], alto: 10 * (.7 + r() * .6), tipo: r() < .3 ? 'pino' : 'frondoso', semilla: 300 + i })); }
     for (let z = -6; z > -220; z -= 38) { h.push(AT.poste({ pos: [12, 0, z] })); h.push(AT.poste({ pos: [-16, 0, z - 12] })); }
     h.push(AT.coche({ pos: [2.9, 0, -4.2], rot: [0, PI - .75 + Math.sin(t) * .02, 0], color: '#e0161e', tipo: 'sedan' }), AT.coche({ pos: [-.6, 0, -10], rot: [0, .05, 0], color: '#f2f2f0', tipo: 'suv', llanta: '#2a2c32', radios: 6 }), AT.coche({ pos: [4.2, 0, -46], color: '#2a5ad8', tipo: 'sedan' }), AT.coche({ pos: [-4.4, 0, -70], color: '#8a8e96', tipo: 'suv' }));
     const cam = CAM(V.camara({ pos: [1.2, 1.25, 3.5], mira: [-1.6, 1.3, -20], fov: 52, arriba: [0, 1, 0], lejos: 260 }), null);

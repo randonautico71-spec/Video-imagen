@@ -94,6 +94,9 @@
         if (z > L / 2 - .2 && f > .9 && f < 2.5) gl = 4;                                         // toma de aire
         if (z < -L / 2 + .24 && f > 3.3 && f < 4.6) gl = f > 4.25 || (f > 3.62 && f < 3.72) ? 6 : 5;                     // pilotos
         if (z < -L / 2 + .14 && f < 1.3) gl = 4;                                                  // difusor
+        if (Math.abs(z) > L / 2 - .32 && f > 2.5 && f < 2.6) gl = 7;                                // junta del paragolpes (delante y detras)
+        if (z < -L / 2 + .03 && f > 4.62 && f < 4.72) gl = 8;                                       // moldura cromada bajo el porton
+        if (z < -L / 2 - .028 && f > 1.55 && f < 2.35) gl = 9;                                       // matricula
         m[py * w + px] = gl; } }
     MASC.set(k, m); return m; }
   // piel de la carroceria. modo 'pintura': pintura con huecos en los cristales (se ve el interior); 'interior': forro gris oscuro con los mismos huecos;
@@ -101,7 +104,7 @@
   function pielCoche(D, tipo, col, zs, NP, modo = 'pintura') {
     return TX('piel|' + tipo + col + modo, 1024, 1024, (g, w, h) => {
       const im = g.createImageData(w, h), d = im.data, m = mascaraCoche(D, tipo, zs, NP, w, h);
-      const pc = modo === 'interior' ? [38, 38, 44] : hexv(col), CC = [null, [30, 40, 54], [22, 26, 36], [244, 248, 255], [14, 14, 18], [95, 8, 14], [255, 60, 52]];
+      const pc = modo === 'interior' ? [38, 38, 44] : hexv(col), CC = [null, [30, 40, 54], [22, 26, 36], [244, 248, 255], [14, 14, 18], [95, 8, 14], [255, 60, 52], [24, 18, 22], [215, 220, 228], [238, 236, 226]];
       for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) { const i = py * w + px, g0 = m[i]; let borde = false;
         for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) { const qx = Math.min(w - 1, Math.max(0, px + dx)), qy = Math.min(h - 1, Math.max(0, py + dy)); if (m[qy * w + qx] !== g0) borde = true; }
         let c, a = 255;
@@ -111,13 +114,20 @@
         d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = a; }
       g.putImageData(im, 0, 0); });
   }
-  const RUEDA2 = (D, mat, lado) => { const R = D.R, h = [];
-    h.push(N({ malla: MA.torno([[R * .62, .11], [R * .9, .115], [R * .99, .08], [R, 0], [R * .99, -.08], [R * .9, -.115], [R * .62, -.11]], 40, 'neum|' + R), rot: [0, 0, PI / 2], mat: { color: '#17171c', esp: .25, dureza: 18, dobleCara: true } }));
+  // neumatico: dibujo de la banda (tacos y surcos) y flanco con un aro fino; u = vuelta, v = perfil
+  T.neumatico = () => V.textura('atr_neum', 512, 128, (g, w, h) => { g.fillStyle = '#1b1b20'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 8) { g.fillStyle = '#0c0c10'; g.fillRect(x, h * .34, 3, h * .32); g.fillStyle = '#26262c'; g.fillRect(x + 4, h * .38, 3, h * .1); g.fillRect(x + 4, h * .52, 3, h * .1); }
+    g.fillStyle = '#0a0a0e'; g.fillRect(0, h * .42, w, 2); g.fillRect(0, h * .57, w, 2);
+    g.fillStyle = '#2c2c33'; g.fillRect(0, h * .13, w, 2); g.fillRect(0, h * .86, w, 2); });
+  const RUEDA2 = (D, mat, lado) => { const R = D.R, h = [], cr = { color: mat.llanta, esp: 1, dureza: 140, reflejoEnv: .8 }, cr2 = { color: mat.radio || mat.llanta, esp: 1, dureza: 120, reflejoEnv: .7 };
+    h.push(N({ malla: MA.torno([[R * .62, .11], [R * .9, .118], [R * .985, .09], [R, .05], [R, -.05], [R * .985, -.09], [R * .9, -.118], [R * .62, -.11]], 48, 'neum2|' + R), rot: [0, 0, PI / 2], mat: { color: '#ffffff', mapa: T.neumatico(), repetir: [3, 1], esp: .25, dureza: 18, dobleCara: true } }));
     h.push(cil(R * .5, .02, [-.06 * lado, 0, 0], { color: '#8a8a90', esp: .8 }, R * .5, { rot: [0, 0, PI / 2], seg: 28 }), caja(.06, .12, .1, [-.04 * lado, R * .3, -R * .3], { color: mat.pinza || '#c02020', esp: .6 }, { bisel: .01 }));   // disco y pinza de freno
-    h.push(N({ malla: MA.torno([[R * .64, .0], [R * .62, .06], [R * .2, .1], [0, .1]], 32, 'llanta|' + R), pos: [.03 * lado, 0, 0], rot: [0, 0, -PI / 2 * lado], mat: { color: '#2a2c32', esp: 1, dureza: 80, reflejoEnv: .35, dobleCara: true } }));   // cubo hondo oscuro detras de los radios
-    h.push(N({ malla: MA.toro(R * .6, R * .045, 40, 8), pos: [.06 * lado, 0, 0], rot: [0, 0, PI / 2], mat: { color: mat.llanta, esp: 1, dureza: 120, reflejoEnv: .75 } }));   // aro de la llanta
-    const nr = mat.radios || 10; for (let k = 0; k < nr; k++) { const a = k / nr * PI * 2; h.push(caja(.05, R * .5, R * .1, [.1 * lado, Math.cos(a) * R * .34, Math.sin(a) * R * .34], { color: mat.radio || mat.llanta, esp: 1, dureza: 120, reflejoEnv: .75 }, { rot: [a, 0, 0], bisel: .008 })); }
-    h.push(cil(R * .13, .06, [.12 * lado, 0, 0], { color: '#2a2a30', esp: 1 }, R * .1, { rot: [0, 0, PI / 2], seg: 16 }));
+    h.push(N({ malla: MA.torno([[R * .64, .0], [R * .62, .04], [R * .3, .055], [0, .055]], 32, 'llanta2|' + R), pos: [.03 * lado, 0, 0], rot: [0, 0, -PI / 2 * lado], mat: { color: '#22242a', esp: 1, dureza: 80, reflejoEnv: .3, dobleCara: true } }));   // barril oscuro
+    h.push(N({ malla: MA.toro(R * .61, R * .05, 48, 10), pos: [.07 * lado, 0, 0], rot: [0, 0, PI / 2], mat: cr }), N({ malla: MA.toro(R * .55, R * .018, 48, 6), pos: [.085 * lado, 0, 0], rot: [0, 0, PI / 2], mat: { color: '#5a5e66', esp: 1, dureza: 60 } }));   // labio pulido y escalon
+    const nr = Math.max(3, Math.round((mat.radios || 10) / 2)), tilt = .15 * lado;   // radios dobles, concavos (el centro sobresale)
+    for (let k = 0; k < nr; k++) { const a = k / nr * PI * 2; for (const d of [-.13, .13]) h.push(N({ rot: [a + d, 0, 0], hijos: [caja(.035, R * .48, R * .085, [.115 * lado, R * .33, 0], cr2, { rot: [0, 0, tilt], bisel: .01 })] })); }
+    h.push(cil(R * .2, .05, [.125 * lado, 0, 0], cr, R * .22, { rot: [0, 0, PI / 2], seg: 24 }), cil(R * .09, .02, [.152 * lado, 0, 0], { color: '#18181c', esp: 1 }, R * .09, { rot: [0, 0, PI / 2], seg: 16 }));   // buje y tapacubos
+    for (let k = 0; k < 5; k++) { const a = k / 5 * PI * 2; h.push(cil(.012, .02, [.15 * lado, Math.cos(a) * R * .145, Math.sin(a) * R * .145], { color: '#9a9ea8', esp: 1 }, .012, { rot: [0, 0, PI / 2], seg: 8 })); }   // tuercas
     return h; };
   A.coche = function (o = {}) {
     const tipo = o.tipo === 'turismo' ? 'sedan' : (o.tipo || 'sedan'), D = DIM[tipo] || DIM.sedan, L = D.L, col = o.color || '#d8262a', k = 'coche3|' + tipo, NS = 110, NP = 18, h = [];
@@ -146,6 +156,7 @@
       for (const zz of [z0 - .5, (z0 + z1) / 2 - .25]) { const S = seccionCoche(D, zz, NP); h.push(caja(.03, .035, .2, [sg * (S.hw + .014), S.yB - .1, zz], { color: '#c8ccd4', esp: 1, reflejoEnv: .6 }, { bisel: .01 })); }
       const zm = z0 - .3, Sm = seccionCoche(D, zm, NP); h.push(N({ pos: [sg * (Sm.hw + .08), Sm.yB + .06, zm], hijos: [N({ malla: MA.esfera(16), esc: [.075, .055, .1], mat: pint }), caja(.08, .04, .05, [-sg * .06, -.03, .02], negro, { bisel: .01 })] }));
       h.push(caja(.04, .08, L * .42, [sg * (tabla(D.hw, 0) - .005), D.bot + .05, 0], plast, { bisel: .02 })); }
+    for (const sg of [-1, 1]) h.push(cil(.045, .16, [sg * .45, D.bot + .06, -L / 2 + .04], { color: '#b8bcc4', esp: 1, dureza: 120, reflejoEnv: .6 }, .045, { rot: [PI / 2, 0, 0], seg: 16 }), cil(.032, .01, [sg * .45, D.bot + .06, -L / 2 - .045], { color: '#0a0a0c' }, .032, { rot: [PI / 2, 0, 0], seg: 16 }));   // escapes
     // ruedas y pasos de rueda
     const mr = { llanta: o.llanta || '#b4bac4', radio: o.radio || o.llanta || '#c8ced8', radios: o.radios || 10, pinza: o.pinza };
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const z = sz * D.wz, x = sx * (tabla(D.hw, z) - .14); h.push(N({ pos: [x, D.R, z], hijos: RUEDA2(D, mr, sx) })); }
@@ -374,12 +385,22 @@
     g.save(); g.beginPath(); g.rect(0, 0, w, base); g.clip(); g.filter = 'blur(' + Math.max(1, w / 260) + 'px)';
     const gr = g.createLinearGradient(0, base - w * .3, 0, base); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.55, '#f2f6fc'); gr.addColorStop(1, '#a9bcdc'); g.fillStyle = gr; forma(); g.fill();
     g.filter = 'none';
-    for (const [x, y, rr0, f] of bolas) { const rr = rr0 * (f || 1); const sg = g.createRadialGradient(x + rr * .35, y + rr * .45, 0, x + rr * .35, y + rr * .45, rr); sg.addColorStop(0, 'rgba(140,160,205,.28)'); sg.addColorStop(1, 'rgba(140,160,205,0)'); g.fillStyle = sg; forma(); g.save(); g.clip(); g.fillRect(x - rr, y - rr, rr * 2.4, rr * 2.4); g.restore();
+    for (const [x, y, rr0, f] of bolas) { const rr = rr0 * (f || 1); const sg = g.createRadialGradient(x + rr * .35, y + rr * .45, 0, x + rr * .35, y + rr * .45, rr); sg.addColorStop(0, f ? 'rgba(140,160,205,0)' : 'rgba(140,160,205,.14)'); sg.addColorStop(1, 'rgba(140,160,205,0)'); g.fillStyle = sg; forma(); g.save(); g.clip(); g.fillRect(x - rr, y - rr, rr * 2.4, rr * 2.4); g.restore();
       const hg = g.createRadialGradient(x - rr * .35, y - rr * .45, 0, x - rr * .35, y - rr * .45, rr * .75); hg.addColorStop(0, f ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.9)'); hg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = hg; g.save(); forma(); g.clip(); g.fillRect(x - rr * 1.2, y - rr * 1.3, rr * 2, rr * 2); g.restore(); }
+    // matices: manchas azuladas suaves dentro de la nube (zonas en sombra), brillos calidos arriba y bordes deshilachados
+    g.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 18; i++) { const sh = i < 8, x = w * (.15 + r() * .7), y = sh ? base - H * (.03 + r() * .12) : base - H * (.2 + r() * .4), rr = w * (.04 + r() * .07), gg = g.createRadialGradient(x, y, 0, x, y, rr);
+      gg.addColorStop(0, sh ? `rgba(150,168,210,${.06 + r() * .08})` : `rgba(255,252,245,${.25 + r() * .3})`); gg.addColorStop(1, sh ? 'rgba(150,168,210,0)' : 'rgba(255,252,245,0)'); g.fillStyle = gg; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    g.globalCompositeOperation = 'source-over';
+    g.filter = 'blur(' + Math.max(2, w / 120) + 'px)';
+    for (let i = 0; i < (tipo === 'plana' ? 5 : 3); i++) { const lado = r() < .5 ? -1 : 1, x = w * (.5 + lado * (.3 + r() * .15)), y = base - H * (.05 + r() * .15); g.fillStyle = `rgba(250,252,255,${.18 + r() * .2})`; g.beginPath(); g.ellipse(x, y, w * (.08 + r() * .12), H * (.02 + r() * .03), (r() - .5) * .15, 0, PI * 2); g.fill(); }
+    g.filter = 'none';
     g.restore(); NUB.set(k, cv); return cv; }
   /* Cielo de las referencias: degradado azul intenso, bruma clara en el horizonte (hy = altura del horizonte en 0..1), cumulos y una fila de nubes bajas. */
   A.cieloRef = function (ctx, W, H, o = {}) { const hy = o.hy == null ? .5 : o.hy, t = o.t || 0, r = RNG('cielo' + (o.semilla || 1));
     const g = ctx.createLinearGradient(0, 0, 0, H * hy); g.addColorStop(0, o.arriba || '#0f5ad8'); g.addColorStop(.55, o.medio || '#3f8ef0'); g.addColorStop(1, o.horizonte || '#d9eeff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (o.sol !== false) { const [sx, sy] = o.sol || [.35, .3], gx = sx * W, gy = sy * H * hy / .5, sg = ctx.createRadialGradient(gx, gy, 0, gx, gy, W * .7); sg.addColorStop(0, 'rgba(255,255,255,.35)'); sg.addColorStop(.35, 'rgba(220,240,255,.12)'); sg.addColorStop(1, 'rgba(220,240,255,0)'); ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H * hy + 2);
+      const ry = ctx.createLinearGradient(gx - W * .06, 0, gx + W * .06, 0); ry.addColorStop(0, 'rgba(255,255,255,0)'); ry.addColorStop(.5, 'rgba(255,255,255,.1)'); ry.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = ry; ctx.fillRect(gx - W * .06, gy, W * .12, H * hy - gy); }   // halo del sol y un rayo de luz
     const lista = o.nubes || [{ x: .25, y: .5, ancho: .6, tipo: 'plana', alfa: .92 }, { x: .85, y: .3, ancho: .62, tipo: 'plana', alfa: .95 }, { x: .5, y: .2, ancho: .3, tipo: 'plana', alfa: .75 }, { x: .1, y: .72, ancho: .4, alfa: .85 }];
     for (const [i, n] of lista.entries()) { const cv = nubeSuave((o.semilla || 1) * 10 + i, Math.round(n.ancho * W), n.tipo || 'cumulo'); ctx.globalAlpha = n.alfa || 1; ctx.drawImage(cv, ((n.x * W + (n.vel || 5) * t) % (W + cv.width)) - cv.width / 2, n.y * H * hy / .5 - cv.height * .8); }
     for (let i = 0; i < (o.bajas == null ? 9 : o.bajas); i++) { const cv = nubeSuave(900 + i + (o.semilla || 1) * 50, Math.round(W * (.18 + r() * .2)), r() < .5 ? 'plana' : 'cumulo'); ctx.globalAlpha = .75; ctx.drawImage(cv, r() * W * 1.1 - cv.width * .5 + t * 2, H * hy - cv.height * (.75 + r() * .5)); }
