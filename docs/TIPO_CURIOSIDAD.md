@@ -6,31 +6,23 @@ Diseño de los personajes y del mundo: `docs/PERSONAJES_CURIOSIDAD.md`. Prototip
 ## 0. Qué está verificado y qué no
 - **Visto directamente** (página pública del canal, nov-dic 2026): 45 Shorts con título y vistas. Formato = curiosidad real (historia, ciencia, psicología, economía) contada como historia con paradoja. Títulos «Why…», «How…», «The … That …»; vistas altas 15–36 M en los de objeto/persona/lugar concreto (*The Ancient Jar That Warned an Empire*, *Why Perfect Railroads Don't Work*, *The Job Nobody Wants in Japan*), bajas (175–660 K) en los abstractos (*The Science Behind Slot Machines*, *Every Memory Has a Price*). Los últimos títulos son clips de humor aparte: **no** se copian.
 - **Visto en el Short de referencia** (18 fotogramas): personajes 2D de cabeza de huevo y cuerpo de alubia en lugares 3D con luz, cámara siempre en movimiento, subtítulo de una palabra. Estructura narrativa deducida de sus subtítulos (§2).
-- **NO tenemos**: transcripciones de los Shorts (la página de cada vídeo pide sesión), duraciones exactas ni suscriptores. La fórmula de guion de §2 sale de títulos + del único Short visto; **se afina si el usuario pasa más guiones**. Es una inferencia, no una medición.
+- **Medido** (dic. 2026): 9 Shorts que pasó el usuario, transcritos y analizados (`docs/GUION_CURIOSIDAD.md`). **Sigue sin haber**: suscriptores y duración de los demás ~35 Shorts del canal (la página de cada vídeo pide sesión).
 
 ## 1. Ficha (propuesta; el usuario decide)
 | | |
 |---|---|
 | Formato | vertical 1080×1920, 30 fps |
-| Duración | **40–60 s** (el Short de referencia dura 45 s). `config/tipos.json` fija SHORT en 60–90 s: **pendiente de que el usuario elija** y, si es nuevo tipo, añadir `curiosidad` ahí |
+| Duración | **45–65 s** (medido en 9 Shorts del canal de referencia: 45–65 s; media 56 s). `config/tipos.json` fija SHORT en 60–90 s: **pendiente de que el usuario elija** y, si es tipo nuevo, añadir `curiosidad` ahí |
 | Voz | Carmen (ElevenLabs, peninsular), como el resto de shorts (`docs/TIPO_SHORT.md` §4, `estimate_only` primero, `generations_count = 1`) |
 | Música | `curiosos`, −14 LUFS (no cambiarla sin que lo pida) |
 | Subtítulos | **una palabra cada vez**, grandes, centrados (§5) |
 | Cierre | letrero `SIGUE A @randonautico` (o el del canal nuevo si el usuario lo define) |
 | Entrega | MP4 pesado + ligero < 10 MB |
 
-## 2. Guion: historia con giro (no la fórmula «tu cuerpo» de `GUION_RETENCION.md`)
-`GUION_RETENCION.md` es para divulgación en 2.ª persona. Este tipo cuenta **una historia en 3.ª persona** (un lugar, unas personas, una regla que alguien rompe con ingenio). Esqueleto deducido del Short de referencia (una ley de juego prohibida y el truco con el que se esquiva):
-
-1. **Gancho (0–3 s)**: la paradoja o la prohibición en una frase («Aquí el juego es ilegal… y hay salas llenas de máquinas»). Sin saludo.
-2. **Escenario (3–12 s)**: dónde estamos, quién hay, qué parece normal. Imagen = recorrido de cámara por el lugar.
-3. **Regla (12–22 s)**: la norma que lo hace imposible o absurdo, en una frase corta.
-4. **Cómo funciona (22–35 s)**: el mecanismo paso a paso (una causa por frase), siguiendo a un personaje que lo hace.
-5. **Giro (35–42 s)**: el truco, el hueco, la consecuencia que nadie esperaba. Una frase.
-6. **Cierre (últimos 3–5 s)**: vuelve al gancho con una línea corta + letrero.
-- Frases cortas (8–14 palabras), una idea por frase, ~170–190 palabras/min (medido en las referencias del usuario; en este tipo **sin medir**). 40–60 s ≈ 115–180 palabras.
-- **Título del Short** = promesa de paradoja: «Por qué…», «Cómo…», «El [objeto/persona/lugar] que…». Preferir objeto, persona o lugar concretos a conceptos abstractos (lo que marca la diferencia de vistas en el canal).
-- Revisar con `python3 pipeline/revisar_guion.py` (mide palabras y duración; sus reglas de «2.ª persona» pueden marcar avisos que aquí no aplican: **mirar, no obedecer a ciegas**).
+## 2. Guion: historia con giro — fórmula medida en `docs/GUION_CURIOSIDAD.md`
+**Léelo antes de escribir.** Resumen de lo medido en 9 Shorts del canal (45–65 s, ~223 palabras/min en inglés): gancho de una frase (paradoja, escena en marcha o regla con excepción) → «Imagina…» y situación → escalada con humor «So / Then / Still» → pregunta o contradicción → **giro «You see,…» entre el 65 % y el 82 % de la duración** (el mecanismo real en una frase) → remate irónico o moral, sin llamada a la acción hablada.
+`GUION_RETENCION.md` es para divulgación en 2.ª persona sobre el cuerpo del espectador; este tipo es de historia (3.ª persona, o «imagina que eres…»). Revisar con `python3 pipeline/revisar_guion.py` y **mirar, no obedecer a ciegas** sus avisos de 2.ª persona.
+- **Título del Short** = promesa de paradoja: «Por qué…», «Cómo…», «El [objeto/persona/lugar] que…». Preferir objeto, persona o lugar concretos (lo que marca la diferencia de vistas en el canal).
 
 ### NO ALUCINES (regla del usuario, no se reabre)
 - Cada hecho con fuente primaria en `proyectos/<tema>/datos.md` (V / V* / S / E / X). Mito, leyenda o suposición: la narración dice que lo es («se cuenta que…», «dicen que…»).
