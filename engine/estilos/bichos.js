@@ -1,6 +1,6 @@
 /* VE.bicho: personaje "alubia" de alta calidad (docs/PERSONAJES_CURIOSIDAD.md).
    VE.bicho.dibujar(ctx, x, y, s, o): x,y = pies en pantalla, s = escala (alto total ~2,1 s).
-   o: {cuerpo, pelo, acc:'camara'|'corbata', pant, sombrero:'gorra', gafas, exp (EXP), camina, ph, lean, tilt, brazoI/brazoD:[dx,dy] en s, objeto:{mano, f(p)}}
+   o: {cuerpo, pelo, acc:'camara'|'corbata', pant, sombrero:'gorra', gafas, exp (EXP), camina, ph, lean, tilt, brazoI/brazoD:[dx,dy] en s, objeto:{mano: 0 (izq.)|1 (der.), f(mano, ctx, s, k)}: dibuja algo en la mano (p. ej. un revolver)}
    Expresiones: aburrido, sorpresa, pícaro, carcajada, preocupado, sospecha.
    ANIMACION (todo desde el tiempo, sin estado): pasar o.t (segundos) y el personaje respira, parpadea y reparte el peso.
      camina: 1 (ph se calcula de t con o.paso ciclos/s, 1,6 por defecto; pie de apoyo pegado al suelo, talon-punta, cadera que sube
@@ -139,7 +139,7 @@ function bicho(x, y, s, o) {
   const tg = (k) => { const b = k ? o.brazoD : o.brazoI; if (b) return [sh[k][0] + b[0] * s, sh[k][1] + b[1] * s]; if (G0 && (k ? G0.D : G0.I)) return k ? G0.D : G0.I; return cam ? swing(k) : reposo(k); };
   const brazo = (k) => { const [el_, en] = ik(sh[k], tg(k), .3 * s, .28 * s, (k ? -1 : 1) * (G0 && G0.flip && G0.flip[k] && !(k ? o.brazoD : o.brazoI) ? -1 : 1));
     seg([sh[k], el_], body, s * .085, OLc); seg([el_, en], PIEL_S, s * .062, mix(PIEL_S, '#0a0614', .5)); elip(el_[0], el_[1], s * .045, s * .045, dk(body, .1));
-    elip(en[0], en[1], s * .062, s * .062, PIEL, mix(PIEL_S, '#0a0614', .55), OW * .8); if (o.objeto && k === o.objeto.mano) o.objeto.f(en); };
+    elip(en[0], en[1], s * .062, s * .062, PIEL, mix(PIEL_S, '#0a0614', .55), OW * .8); if (o.objeto && k === o.objeto.mano) o.objeto.f(en, c, s, k); };
   const delante = G0 && G0.delante ? G0.delante : [0, 0];          // brazos que pasan por delante de la cara (pensar)
   for (const k of [0, 1]) if (!delante[k]) brazo(k);
   // cabeza
