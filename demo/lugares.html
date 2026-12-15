@@ -1,0 +1,139 @@
+<!doctype html><html lang=es><meta charset=utf-8><title>Lugares</title>
+<style>
+  @font-face{font-family:Fredoka;src:url(../assets/fonts/fredoka-latin.woff2) format('woff2');font-weight:300 700}
+  html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}
+</style><canvas id=c></canvas>
+<script src="../engine/core/rng.js"></script><script src="../engine/draw/util.js"></script><script src="../engine/design/tokens.js"></script><script src="../engine/motion/ease.js"></script>
+<script src="../engine/cache/atlas.js"></script><script src="../engine/core/stage.js"></script><script src="../engine/text/texto.js"></script>
+<script src="../engine/realismo/base.js"></script><script src="../engine/estilos/bichos.js"></script><script src="../engine/estilos/shorts.js"></script>
+<script src="../engine/volumen/motor.js"></script><script src="../engine/volumen/mallas.js"></script><script src="../engine/volumen/tierra_datos.js"></script>
+<script src="../engine/volumen/modelos.js"></script><script src="../engine/volumen/persona.js"></script><script src="../engine/volumen/organico.js"></script><script src="../engine/volumen/marinos.js"></script><script src="../engine/volumen/fondos.js"></script>
+<script src="../engine/volumen/escenarios.js"></script><script src="../engine/volumen/historia.js"></script><script src="../engine/volumen/animales.js"></script><script src="../engine/volumen/felinos.js"></script><script src="../engine/volumen/fauna.js"></script>
+<script>
+/* LUGARES del tipo CURIOSIDAD (revision de diseno): 6 escenarios 3D con texturas pintadas, luz, niebla y personajes VE.bicho.  ?lugar=oficina|neon|maquinas|oeste|saloon|premios&t=segundos */
+const Q = new URLSearchParams(location.search), V = VE.vol, B = VE.bicho;
+const esc = VE.crearEscenario({ formato: 'vertical', estilo: 'DARK', ss: parseFloat(Q.get('ss') || '1') }), W = esc.W, H = esc.H, c = esc.ctx;
+const hexv = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), rgb = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => { const A = hexv(a), Bv = hexv(b); return rgb(A.map((v, i) => v + (Bv[i] - v) * t)); };
+const RND = (s) => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+const TX = (k, w, h, fn) => V.textura(k, w, h, (g, w2, h2, cv) => { cv.repetirV = true; g.translate(0, h2); g.scale(1, -1); fn(g, w2, h2); });
+const N = V.nodo, M = V.malla;
+const caja = (w, h, d, pos, mat, o = {}) => N(Object.assign({ malla: M.caja(w, h, d, o.bisel == null ? 0.01 : o.bisel, 1), pos, mat: Object.assign({ borde: 0 }, mat) }, o.rot ? { rot: o.rot } : {}));
+const cil = (r, h, pos, mat, r2) => N({ malla: M.cilindro(r, r2 == null ? r : r2, h, 24, true), pos, mat: Object.assign({ borde: 0 }, mat) });
+
+// ------------------------------------------------------------------ texturas
+const ladrillos = (k, base, w = 1024, h = 512) => TX('lad_' + k, w, h, (g) => { const r = RND(7); g.fillStyle = mix(base, '#ffffff', .35); g.fillRect(0, 0, w, h); const bh = 44, bw = 96;
+  for (let y = 0, row = 0; y < h; y += bh, row++) for (let x = -(row % 2) * bw / 2; x < w; x += bw) { const sh = (r() - .5) * .16; g.fillStyle = mix(base, sh > 0 ? '#ffffff' : '#000000', Math.abs(sh)); g.fillRect(x + 3, y + 3, bw - 6, bh - 6);
+    g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x + 3, y + 3, bw - 6, 4); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x + 3, y + bh - 8, bw - 6, 5); }
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.2)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+const moqueta = (k, base, trazo, rombo) => TX('moq_' + k, 512, 512, (g) => { g.fillStyle = base; g.fillRect(0, 0, 512, 512); const r = RND(3); for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},.05)`; g.fillRect(r() * 512, r() * 512, 3, 3); }
+  if (rombo) { g.strokeStyle = trazo; g.lineWidth = 7; for (let y = -64; y < 600; y += 128) for (let x = -64; x < 600; x += 128) { g.beginPath(); g.moveTo(x + 64, y); g.lineTo(x + 128, y + 64); g.lineTo(x + 64, y + 128); g.lineTo(x, y + 64); g.closePath(); g.stroke(); g.fillStyle = trazo; g.globalAlpha = .55; g.beginPath(); g.arc(x + 64, y + 64, 12, 0, 7); g.fill(); g.globalAlpha = 1; } }
+  else { g.strokeStyle = trazo; g.lineWidth = 3; for (let i = 0; i <= 512; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); } } });
+const techo = TX('techo', 512, 512, (g) => { g.fillStyle = '#f2f5f8'; g.fillRect(0, 0, 512, 512); g.strokeStyle = '#c4ccd6'; g.lineWidth = 4; for (let i = 0; i <= 512; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); } const r = RND(5); for (let i = 0; i < 2500; i++) { g.fillStyle = 'rgba(0,0,0,.035)'; g.fillRect(r() * 512, r() * 512, 2, 2); } });
+const madera = (k, base) => TX('mad_' + k, 512, 512, (g) => { const r = RND(9); for (let y = 0; y < 512; y += 64) { g.fillStyle = mix(base, r() < .5 ? '#000000' : '#ffffff', .05 + r() * .1); g.fillRect(0, y, 512, 62); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y + 62, 512, 2);
+  for (let i = 0; i < 14; i++) { g.strokeStyle = 'rgba(0,0,0,.1)'; g.lineWidth = 1 + r() * 2; g.beginPath(); const yy = y + 6 + r() * 50; g.moveTo(0, yy); g.bezierCurveTo(150, yy + r() * 6, 330, yy - r() * 6, 512, yy + r() * 4); g.stroke(); } } });
+const arena = TX('arena', 512, 512, (g) => { g.fillStyle = '#d9a866'; g.fillRect(0, 0, 512, 512); const r = RND(11); for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${r() < .5 ? '140,90,40' : '255,230,170'},${.06 + r() * .1})`; g.fillRect(r() * 512, r() * 512, 2 + r() * 3, 2 + r() * 2); } for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(110,80,50,.25)'; g.beginPath(); g.ellipse(r() * 512, r() * 512, 6 + r() * 14, 3 + r() * 6, 0, 0, 7); g.fill(); } });
+const fachada = (k, base, ventana, W_ = 512, H_ = 1024) => TX('fac_' + k, W_, H_, (g) => { g.fillStyle = base; g.fillRect(0, 0, W_, H_); const r = RND(k.length * 31 + 7);
+  for (let y = 40; y < H_ - 60; y += 104) for (let x = 28; x < W_ - 40; x += 84) { const on = r() < .55; g.fillStyle = on ? (r() < .5 ? '#ffd27a' : '#ffb35c') : '#141a40'; g.fillRect(x, y, 56, 70); if (on && r() < .5) { g.fillStyle = 'rgba(120,40,40,.55)'; g.fillRect(x, y, 22, 70); } g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(x, y, 56, 6); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x - 4, y + 70, 64, 6); if (r() < .12) { g.fillStyle = '#6f7a8a'; g.fillRect(x + 4, y + 76, 48, 18); } }
+  g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 0; y < H_; y += 104) g.fillRect(0, y + 100, W_, 5); });
+const maquina = TX('maquina', 256, 512, (g) => { g.fillStyle = '#17181c'; g.fillRect(0, 0, 256, 512); g.fillStyle = '#26282e'; g.fillRect(8, 8, 240, 496); const gr = g.createLinearGradient(0, 40, 0, 360); gr.addColorStop(0, '#ffb04a'); gr.addColorStop(.5, '#ff7a30'); gr.addColorStop(1, '#8a2a50'); g.fillStyle = '#d8dde4'; g.fillRect(24, 36, 208, 330); g.fillStyle = gr; g.fillRect(34, 46, 188, 310);
+  g.fillStyle = 'rgba(40,10,30,.55)'; g.beginPath(); g.moveTo(34, 300); for (let x = 34; x <= 222; x += 20) g.lineTo(x, 270 + Math.sin(x * .07) * 30); g.lineTo(222, 356); g.lineTo(34, 356); g.fill(); g.fillStyle = '#ffe25a'; g.font = '900 60px sans-serif'; g.textAlign = 'center'; g.fillText('777', 128, 190); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(34, 46, 188, 90);
+  g.fillStyle = '#120808'; g.fillRect(40, 8, 176, 24); g.fillStyle = '#ff3b2a'; g.font = '700 20px monospace'; g.fillText('795  19', 128, 27); g.fillStyle = '#9aa0aa'; g.fillRect(24, 380, 208, 50); g.fillStyle = '#3a3e46'; g.fillRect(34, 440, 188, 54); g.fillStyle = '#d33'; g.beginPath(); g.arc(200, 405, 14, 0, 7); g.fill(); });
+const reloj = TX('reloj', 256, 256, (g) => { g.fillStyle = '#1a1020'; g.beginPath(); g.arc(128, 128, 124, 0, 7); g.fill(); g.fillStyle = '#fffdf5'; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.fill(); g.strokeStyle = '#1a1020'; g.lineWidth = 6; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.moveTo(128 + Math.sin(a) * 92, 128 - Math.cos(a) * 92); g.lineTo(128 + Math.sin(a) * 106, 128 - Math.cos(a) * 106); g.stroke(); } g.lineWidth = 9; g.beginPath(); g.moveTo(128, 128); g.lineTo(128, 60); g.stroke(); g.lineWidth = 7; g.beginPath(); g.moveTo(128, 128); g.lineTo(170, 150); g.stroke(); g.strokeStyle = '#c33'; g.lineWidth = 3; g.beginPath(); g.moveTo(128, 128); g.lineTo(80, 80); g.stroke(); });
+const rotulo = (k, texto, bg, fg, sub) => TX('rot_' + k, 512, 192, (g) => { g.fillStyle = bg; g.fillRect(0, 0, 512, 192); g.strokeStyle = '#1a1020'; g.lineWidth = 10; g.strokeRect(5, 5, 502, 182); g.fillStyle = fg; g.font = '700 64px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(texto, 256, sub ? 82 : 96); if (sub) { g.font = '600 26px Fredoka, sans-serif'; g.fillText(sub, 256, 148); } });
+const neonTx = (k, texto, col) => TX('neon_' + k, 128, 512, (g) => { g.fillStyle = '#1a0a1c'; g.fillRect(0, 0, 128, 512); g.fillStyle = col; g.fillRect(10, 10, 108, 492); g.fillStyle = '#fff'; g.font = '800 56px Fredoka, sans-serif'; g.save(); g.translate(64, 256); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(texto, 0, 0); g.restore(); });
+const productos = TX('productos', 512, 128, (g) => { const r = RND(13), cs = ['#e84a8a', '#3aa0e0', '#f0c030', '#4fb56a', '#e86a2a', '#8a5ad0']; g.fillStyle = '#e8d8b8'; g.fillRect(0, 0, 512, 128); for (let x = 6; x < 512; x += 42) { const hh = 50 + r() * 50, cc = cs[Math.floor(r() * cs.length)]; g.fillStyle = cc; g.fillRect(x, 128 - hh - 8, 34, hh); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(x + 4, 128 - hh - 4, 10, hh - 8); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x, 120 - 6, 34, 6); } });
+
+// ------------------------------------------------------------------ helpers de imagen 2D
+const glow = (q, r, col, a) => { if (!q.delante) return; c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r); g.addColorStop(0, col.replace('A', a)); g.addColorStop(1, col.replace('A', 0)); c.fillStyle = g; c.fillRect(q.x - r, q.y - r, r * 2, r * 2); c.restore(); };
+const pie = (cam, x, y, z) => { const q = V.proyectar(esc, cam, [x, y, z]); q.k = V.escalaPantalla(esc, cam, [x, y, z], 1); return q; };
+const gente = (cam, lista, ax) => { const L = lista.map(p => Object.assign({ q: pie(cam, p.x, p.y || 0, p.z) }, p)).sort((a, b) => b.q.z - a.q.z); for (const p of L) if (p.q.delante) { const s = p.q.k * .66 * (p.esc || 1); if (p.sombra) { c.save(); c.globalAlpha = .35; c.fillStyle = '#000'; c.beginPath(); c.moveTo(p.q.x - s * .2, p.q.y); c.lineTo(p.q.x + s * .2, p.q.y); c.lineTo(p.q.x + p.sombra * s, p.q.y + s * .1); c.lineTo(p.q.x + p.sombra * s - s * .3, p.q.y + s * .1); c.fill(); c.restore(); } B.dibujar(c, p.q.x, p.q.y, s, p.o); } };
+const fondoCielo = (a, b, d) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(.6, b); g.addColorStop(1, d || b); c.fillStyle = g; c.fillRect(0, 0, W, H); };
+const arriba = (ang) => [Math.sin(ang), Math.cos(ang), 0];
+const HERO = { cuerpo: '#f08a1c', pelo: '#6b3b1e', acc: 'camara', pant: '#3a3550' }, COMP = { cuerpo: '#3b4a96', pelo: '#241a22', gafas: 1, pant: '#2a2a40' }, POLI = { cuerpo: '#223a6a', sombrero: 'gorra', pant: '#1a2038', acc: 'corbata' }, JEFE = { cuerpo: '#1d2a4a', pelo: '#9a9aa4', acc: 'corbata', pant: '#1a2038' };
+const bicho = (o, ex) => Object.assign({}, o, ex);
+
+// ------------------------------------------------------------------ escenarios
+const LUG = {
+  oficina(t) { // sala de oficina: ladrillo verde, moqueta azul, techo con paneles, reloj, luz de ventana
+    fondoCielo('#bcd8f0', '#e8f0f8'); const hijos = [];
+    hijos.push(caja(7, .1, 18, [0, -.05, -6], { color: '#fff', mapa: moqueta('azul', '#1b3fd0', 'rgba(255,255,255,.12)'), repetir: [4, 10], esp: .1 }));
+    hijos.push(caja(7, .1, 18, [0, 3.25, -6], { color: '#fff', mapa: techo, repetir: [3, 8], emision: .5 }));
+    hijos.push(caja(.1, 3.3, 18, [-3.5, 1.6, -6], { color: '#fff', mapa: ladrillos('verde', '#78c79a'), repetir: [6, 1.6], emision: .12 }), caja(.1, 3.3, 18, [3.5, 1.6, -6], { color: '#fff', mapa: ladrillos('verde2', '#7cc4a0'), repetir: [6, 1.6], emision: .12 }));
+    hijos.push(caja(7, 3.3, .1, [0, 1.6, -14.5], { color: '#fff', mapa: ladrillos('verde', '#78c79a'), repetir: [3, 1.6], emision: .12 }));
+    hijos.push(caja(1.1, 2.15, .08, [0, 1.07, -14.4], { color: '#9fb8d0', esp: .3, borde: 0 }), caja(.5, .6, .04, [0, 1.6, -14.34], { color: '#d8ecf8', emision: .6 }), caja(1.3, .5, .05, [0, 2.45, -14.36], { color: '#fff', mapa: rotulo('carrera', 'CAREER ROOM', '#f4efe0', '#2a3a6a', 'DEVELOPMENT'), emision: .4 }));
+    for (let i = 0; i < 4; i++) { hijos.push(caja(1, .06, 3.6, [0, 3.2, -2 - i * 3.6], { color: '#fff', emision: 1 })); }
+    for (const [x, z, ry] of [[-2.2, -3, 0], [2.2, -3, 0], [-2.2, -7.5, 0], [2.2, -7.5, 0], [-2.2, -11, 0]]) { hijos.push(caja(1.7, .07, .85, [x, .74, z], { color: '#d7c9b0', esp: .2 }), caja(.06, .74, .8, [x - .78, .37, z], { color: '#9aa0aa' }), caja(.06, .74, .8, [x + .78, .37, z], { color: '#9aa0aa' }), caja(.5, .32, .04, [x, 1.05, z - .15], { color: '#1a1f2a' }), caja(.44, .26, .02, [x, 1.06, z - .12], { color: '#7ec8ff', emision: .9 }), cil(.22, .06, [x, .46, z + .6], { color: '#2a2f4a' }), caja(.42, .5, .05, [x, .78, z + .85], { color: '#2a2f4a' })); }
+    hijos.push(caja(.7, .7, .06, [-3.42, 2.4, -6.5], { color: '#fff', mapa: reloj, emision: .5 }, { rot: [0, 1.57, 0] }));
+    hijos.push(caja(.02, 1.7, 2.6, [-3.43, 1.55, -5], { color: '#ffe48a', emision: 1, alfa: .28, tipo: 'plano' }), caja(.02, 1.7, 2.6, [3.43, 1.55, -9], { color: '#ffe48a', emision: 1, alfa: .22, tipo: 'plano' }));
+    const cam = V.camara({ pos: [.9 + Math.sin(t * .5) * .15, 1.45, 1.3], mira: [-.3, 1.15, -8], fov: 64, arriba: arriba(-.05), lejos: 120 });
+    V.render(esc, N({ hijos }), cam, { ambiente: { luz: { dir: [.3, .9, .4], color: '#fff6e8', intensidad: 1.0 }, cielo: '#cfe0f4', suelo: '#8aa0c8', ambiente: .62, borde: { color: '#fff', intensidad: .15 } }, sombras: { centro: [0, 0, -6], radio: 10 }, niebla: { color: '#dfe9f4', cerca: 12, lejos: 40 } });
+    gente(cam, [{ x: -.2, z: -3.2, o: bicho(JEFE, { exp: 'carcajada', camina: 1, ph: .2 }) }, { x: .9, z: -3.7, o: bicho(HERO, { exp: 'preocupado', camina: 1, ph: .45 }) }, { x: 1.9, z: -8, o: bicho(COMP, { exp: 'sospecha' }) }]);
+  },
+  neon(t) { // callejon nocturno con carteles de neon y suelo mojado
+    fondoCielo('#080d28', '#1e2260', '#4a2a7a'); const hijos = []; hijos.push(caja(14, .1, 60, [0, -.05, -20], { color: '#4a3470', esp: .95, dureza: 60 }));
+    for (let i = 0; i < 7; i++) { const h = 9 + (i * 5 % 6); hijos.push(caja(4.4, h, 6, [-4.7, h / 2, -2 - i * 6.2], { color: '#fff', mapa: fachada('n' + i, '#202a58'), emision: .6 }), caja(4.4, 8 + (i * 3 % 7), 6, [4.7, 4, -2 - i * 6.2], { color: '#fff', mapa: fachada('m' + i, '#2a2058'), emision: .6 })); }
+    hijos.push(caja(.7, 4.2, .25, [-2.4, 4.1, -6], { color: '#fff', mapa: neonTx('pachinko', 'PACHINKO', '#ff3fa9'), emision: 1.2 }), caja(.8, 1.2, .25, [2.4, 3.2, -9], { color: '#fff', mapa: neonTx('bar', 'KARAOKE', '#27c4e8'), emision: 1.2 }));
+    hijos.push(caja(2.3, 2.6, .1, [-2.9, 1.3, -6.1], { color: '#ffd9a0', emision: .9 }));
+    for (const z of [-4, -10, -16]) hijos.push(cil(.07, 4.4, [2.2, 2.2, z], { color: '#222' }), N({ malla: M.esfera(16), pos: [2.2, 4.5, z], esc: .22, mat: { color: '#ffe9a0', emision: 1, borde: 0 } }));
+    const cam = V.camara({ pos: [.3 + Math.sin(t * .4) * .3, 1.3, 2.4], mira: [-.2, 1.5, -10], fov: 60, arriba: arriba(.04), lejos: 150 });
+    V.render(esc, N({ hijos }), cam, { ambiente: { luz: { dir: [.4, .7, .4], color: '#8fa8ff', intensidad: .7 }, cielo: '#2a3170', suelo: '#150f30', ambiente: .55, borde: { color: '#ff6ad0', intensidad: .35 } }, sombras: false, niebla: { color: '#2e2a72', cerca: 8, lejos: 55 } });
+    c.save(); c.globalCompositeOperation = 'lighter'; const q = pie(cam, -2.4, 0, -6); const rg = c.createLinearGradient(0, q.y, 0, H); rg.addColorStop(0, 'rgba(255,60,170,.55)'); rg.addColorStop(1, 'rgba(255,60,170,0)'); c.fillStyle = rg; c.beginPath(); c.moveTo(q.x - 25, q.y); c.lineTo(q.x + 50, q.y); c.lineTo(W * .95, H); c.lineTo(W * .05, H); c.fill(); c.restore();
+    for (const [x, y, z, col, r] of [[-2.4, 4, -6, 'rgba(255,60,170,A)', 520], [2.4, 3.2, -9, 'rgba(40,200,240,A)', 380], [2.2, 4.5, -4, 'rgba(255,220,140,A)', 220], [2.2, 4.5, -10, 'rgba(255,220,140,A)', 160], [-2.9, 1.3, -6, 'rgba(255,200,120,A)', 300]]) glow(V.proyectar(esc, cam, [x, y, z]), r, col, .55);
+    gente(cam, [{ x: -1.1, z: -2.4, o: bicho(HERO, { exp: 'aburrido', camina: 1, ph: .1 }) }, { x: .5, z: -3.6, o: bicho(COMP, { exp: 'sorpresa' }) }, { x: 1.6, z: -10, esc: 1, o: bicho({ cuerpo: '#7b4fb0', pelo: '#2a1820', pant: '#2a2a40' }, { exp: 'pícaro', camina: 1, ph: .6 }) }]);
+  },
+  maquinas(t) { // sala larga con filas de maquinas, taburetes rojos y moqueta de rombos
+    fondoCielo('#cdb48a', '#e6cfa0'); const hijos = []; hijos.push(caja(8, .1, 40, [0, -.05, -15], { color: '#fff', mapa: moqueta('rombos', '#6b1424', '#d4a03a', true), repetir: [3, 20], esp: .08 }));
+    hijos.push(caja(8, .1, 40, [0, 3.7, -15], { color: '#fff', mapa: techo, repetir: [3, 14], emision: .45 }));
+    for (let i = 0; i < 8; i++) hijos.push(caja(.7, .05, 4, [-1.3, 3.65, -i * 5], { color: '#fff', emision: 1.3 }), caja(.7, .05, 4, [1.3, 3.65, -i * 5], { color: '#fff', emision: 1.3 }));
+    for (const sg of [-1, 1]) { hijos.push(caja(.2, 3.7, 40, [sg * 3.9, 1.85, -15], { color: '#15161a', borde: 0 }));
+      for (let i = 0; i < 13; i++) { const z = 1 - i * 1.15; hijos.push(caja(.7, 2.1, .95, [sg * 3.45, 1.35, z], { color: '#fff', mapa: maquina, emision: .55 }, { rot: [0, sg > 0 ? -1.57 : 1.57, 0] }),
+        cil(.05, .55, [sg * 2.55, .28, z], { color: '#cfd3d8', esp: .9 }), N({ malla: M.esfera(16), pos: [sg * 2.55, .62, z], esc: [.27, .12, .27], mat: { color: '#c8182a', esp: .8, dureza: 40, borde: .3 } })); } }
+    hijos.push(caja(.7, .5, .7, [-1.25, .3, -2.2], { color: '#16161a' }), caja(.6, .1, .6, [-1.25, .6, -2.2], { color: '#9aa0aa', esp: .9 }));
+    const cam = V.camara({ pos: [0, 1.5, 2.2], mira: [0, 1.4, -10], fov: 62, arriba: arriba(0), lejos: 120 });
+    V.render(esc, N({ hijos }), cam, { ambiente: { luz: { dir: [0, 1, .2], color: '#fff2d8', intensidad: .9 }, cielo: '#e8d4a8', suelo: '#6b1424', ambiente: .6, borde: { color: '#ffd08a', intensidad: .2 } }, sombras: { centro: [0, 0, -6], radio: 11 }, niebla: { color: '#e9d7ae', cerca: 10, lejos: 42 } });
+    gente(cam, [{ x: .2, z: -2.4, o: bicho(HERO, { exp: 'sorpresa', camina: 1, ph: .3 }) }, { x: -1.2, z: -6, o: bicho(COMP, { exp: 'carcajada', pelo: '#c9b27a' }) }, { x: 1.2, z: -9, o: bicho({ cuerpo: '#d34a4a', pelo: '#3a2a1a', pant: '#2a2a40' }, { exp: 'aburrido' }) }]);
+  },
+  oeste(t) { // calle del Oeste al atardecer, sombras largas
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2c5ab8'); g.addColorStop(.35, '#e88a50'); g.addColorStop(.55, '#ffd28a'); g.addColorStop(1, '#ffd28a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const hijos = []; hijos.push(caja(60, .1, 80, [0, -.05, -25], { color: '#fff', mapa: arena, repetir: [10, 14], esp: .02 }));
+    const cols = ['#b83a2a', '#2a5a9a', '#e8d8b0', '#8a5a2a', '#c8702a', '#3a7a6a'];
+    for (let i = 0; i < 7; i++) for (const sg of [-1, 1]) { const w = 5.2, z = -2 - i * 7, h = 4.2 + ((i + (sg > 0 ? 2 : 0)) % 3) * .8; hijos.push(caja(w, h, 5.5, [sg * 6, h / 2, z], { color: cols[(i * 2 + (sg > 0 ? 1 : 0)) % 6], mapa: madera('w' + ((i + sg) % 3), '#c8a070'), repetir: [2, 2], esp: .05 }),
+      caja(w + .3, .35, 5.8, [sg * 6, h + .1, z], { color: '#5a3a20' }), caja(1.4, 1.5, .1, [sg * (6 - w / 2 - .06), 1.9, z - .6], { color: '#ffd9a0', emision: .5 }, { rot: [0, 0, 0] }), caja(2.4, .7, .1, [sg * (6 - w / 2 - .08), h - .6, z], { color: '#fff', mapa: rotulo('s' + i, ['SALOON', 'HOTEL', 'BANK', 'STORE', 'BARBER', 'SHERIFF', 'PHOTO'][i], '#2a1810', '#f0d890'), emision: .3 }, { rot: [0, sg > 0 ? -1.57 : 1.57, 0] })); }
+    for (const z of [-3, -15, -27]) hijos.push(cil(.1, 6, [2.1, 3, z], { color: '#4a3220' }), caja(1.6, .1, .1, [2.1, 5.7, z], { color: '#4a3220' }));
+    for (const [x, z] of [[-1.5, -12], [3.2, -20]]) { hijos.push(cil(.18, 1.6, [x, .8, z], { color: '#3a8a4a' }), cil(.1, .7, [x - .3, 1.1, z], { color: '#3a8a4a' }), cil(.1, .6, [x + .3, 1.3, z], { color: '#3a8a4a' })); }
+    const cam = V.camara({ pos: [0, 1.0, 5.5], mira: [0, 1.3, -12], fov: 56, arriba: arriba(-.03), lejos: 160 });
+    V.render(esc, N({ hijos }), cam, { ambiente: { luz: { dir: [.15, .35, .9], color: '#ffb070', intensidad: 1.5 }, cielo: '#ffc88a', suelo: '#d9a866', ambiente: .5, borde: { color: '#ffd08a', intensidad: .4 } }, sombras: { centro: [0, 0, -6], radio: 14 }, niebla: { color: '#ffd9a0', cerca: 15, lejos: 70 } });
+    glow(V.proyectar(esc, cam, [.5, 2.2, -90]), 900, 'rgba(255,200,120,A)', .6);
+    gente(cam, [{ x: -.9, z: -1, sombra: -3.2, o: bicho({ cuerpo: '#c4342a', sombra: '#8a1a1a', pelo: '#2a2018', pant: '#3a2a20' }, { exp: 'sospecha', brazoD: [.3, .45], brazoI: [-.25, .5] }) }, { x: 1.1, z: -5.5, sombra: -3.2, o: bicho({ cuerpo: '#4a8a8a', pelo: '#3a2a1a', pant: '#4a3a2a' }, { exp: 'aburrido' }) }, { x: -.4, z: -13, esc: 1, sombra: -3, o: bicho(COMP, { exp: 'preocupado' }) }]);
+  },
+  saloon(t) { // interior calido de saloon con lamparas y barra
+    fondoCielo('#2a1410', '#4a2418'); const hijos = []; hijos.push(caja(9, .1, 14, [0, -.05, -5], { color: '#fff', mapa: madera('suelo', '#8a5a30'), repetir: [3, 6], esp: .25, dureza: 20 }));
+    hijos.push(caja(9, .1, 14, [0, 3.6, -5], { color: '#4a2a18' }), caja(.1, 3.7, 14, [-4.5, 1.8, -5], { color: '#fff', mapa: madera('pared', '#7a3a2a'), repetir: [3, 2], emision: .08 }), caja(.1, 3.7, 14, [4.5, 1.8, -5], { color: '#fff', mapa: madera('pared2', '#6a3226'), repetir: [3, 2], emision: .08 }), caja(9, 3.7, .1, [0, 1.8, -12], { color: '#fff', mapa: madera('pared3', '#7a3a2a'), repetir: [3, 2] }));
+    hijos.push(caja(3.2, 1.2, .1, [0, 1.8, -11.9], { color: '#243a6a', emision: .7 }), caja(3.4, 1.3, .06, [0, 1.8, -11.95], { color: '#5a3a20' }));
+    hijos.push(caja(6, 1.1, .8, [-1.2, .55, -9.5], { color: '#fff', mapa: madera('barra', '#a06a3a'), repetir: [3, 1], esp: .3 }), caja(6.2, .1, .95, [-1.2, 1.12, -9.5], { color: '#3a2014', esp: .5 }));
+    for (let i = 0; i < 6; i++) hijos.push(cil(.06, .3, [-3.6 + i * .8, 1.3, -9.5], { color: ['#4fb56a', '#c8702a', '#e8d8b0'][i % 3], esp: .7 }));
+    for (const [x, z] of [[-1.8, -4], [2.4, -6.5]]) { hijos.push(cil(.8, .08, [x, .85, z], { color: '#fff', mapa: madera('mesa', '#9a6a3a'), esp: .3 }), cil(.07, .85, [x, .42, z], { color: '#3a2014' }), caja(.18, .01, .12, [x - .2, .9, z + .1], { color: '#fff', emision: .3 }));
+      for (const a of [0, 2.1, 4.2]) hijos.push(cil(.2, .08, [x + Math.cos(a) * 1.1, .5, z + Math.sin(a) * 1.1], { color: '#5a3a20' })); }
+    for (const [x, z] of [[-1.8, -4], [2.4, -6.5], [-1.5, -9], [1, -2]]) hijos.push(cil(.01, 1.4, [x, 2.9, z], { color: '#222' }), N({ malla: M.esfera(16), pos: [x, 2.1, z], esc: .28, mat: { color: '#ffd890', emision: 1.3, borde: 0 } }), cil(.3, .22, [x, 2.28, z], { color: '#3a2a20' }, .06));
+    const cam = V.camara({ pos: [.4, 1.5, 1.8], mira: [-.3, 1.2, -8], fov: 62, arriba: arriba(.03), lejos: 80 });
+    V.render(esc, N({ hijos }), cam, { ambiente: { luz: { dir: [.1, .8, .5], color: '#ffd9a0', intensidad: .7 }, cielo: '#6a3a28', suelo: '#3a2014', ambiente: .55, borde: { color: '#ffb070', intensidad: .3 } }, sombras: { centro: [0, 0, -5], radio: 8 }, niebla: { color: '#2a1410', cerca: 8, lejos: 22 } });
+    for (const [x, z] of [[-1.8, -4], [2.4, -6.5], [-1.5, -9], [1, -2]]) { const q = V.proyectar(esc, cam, [x, 2.1, z]); glow(q, 430, 'rgba(255,190,100,A)', .55); }
+    glow(V.proyectar(esc, cam, [0, 1.8, -11.5]), 300, 'rgba(120,150,255,A)', .35);
+    gente(cam, [{ x: -.9, z: -2.4, o: bicho(HERO, { exp: 'pícaro', brazoD: [.5, .1] }) }, { x: -1.8, z: -4.9, o: bicho({ cuerpo: '#c4342a', pelo: '#2a2018', sombrero: '' }, { exp: 'sorpresa' }) }, { x: 2.4, z: -7.6, o: bicho({ cuerpo: '#7b4fb0', pelo: '#c9b27a', pant: '#2a2a40' }, { exp: 'carcajada' }) }]);
+  },
+  premios(t) { // mostrador de premios con estanterias de colores
+    fondoCielo('#f4e6c8', '#fff3dc'); const hijos = []; hijos.push(caja(9, .1, 14, [0, -.05, -5], { color: '#fff', mapa: moqueta('rombos2', '#8a1a2a', '#e8b84a', true), repetir: [3, 5], esp: .08 }), caja(9, .1, 14, [0, 3.2, -5], { color: '#fff', mapa: techo, repetir: [3, 5], emision: .5 }), caja(.1, 3.3, 14, [-4.5, 1.6, -5], { color: '#f0e2c4' }), caja(.1, 3.3, 14, [4.5, 1.6, -5], { color: '#f0e2c4' }), caja(9, 3.3, .1, [0, 1.6, -9], { color: '#fff', mapa: ladrillos('crema', '#e8d4a8'), repetir: [4, 1.2], emision: .1 }));
+    for (let i = 0; i < 3; i++) hijos.push(caja(6.2, .1, .5, [0, 1 + i * .75, -8.7], { color: '#b88a50' }), caja(6, .55, .12, [0, 1.35 + i * .75, -8.95], { color: '#fff', mapa: productos, emision: .45 }));
+    hijos.push(caja(6.4, 1.1, 1, [0, .55, -6], { color: '#fff', mapa: madera('mostrador', '#b07a40'), repetir: [3, 1], esp: .3 }), caja(6.6, .1, 1.15, [0, 1.12, -6], { color: '#c8e8f0', esp: .9, dureza: 80, emision: .15 }), caja(2.4, .8, .1, [0, 2.9, -8.7], { color: '#fff', mapa: rotulo('premio', 'PRIZE COUNTER', '#f8f0dc', '#8a1a2a', ''), emision: .55 }));
+    for (const x of [-2.4, 2.4]) hijos.push(caja(.5, .3, .1, [x, 1.9, -8.7], { color: '#ffe25a', emision: .9 }));
+    hijos.push(caja(.5, .4, .4, [1.5, 1.3, -6], { color: '#2a2f4a' }), caja(.42, .3, .02, [1.5, 1.35, -5.78], { color: '#7ec8ff', emision: .9 }));
+    const cam = V.camara({ pos: [.2, 1.35, 1.2], mira: [0, 1.3, -8], fov: 58, arriba: arriba(-.03), lejos: 60 });
+    V.render(esc, N({ hijos }), cam, { ambiente: { luz: { dir: [.2, .9, .6], color: '#fff2d8', intensidad: 1.0 }, cielo: '#fff0d0', suelo: '#8a1a2a', ambiente: .65, borde: { color: '#fff', intensidad: .2 } }, sombras: { centro: [0, 0, -4], radio: 9 }, niebla: { color: '#fff3dc', cerca: 10, lejos: 35 } });
+    gente(cam, [{ x: -1.6, z: -2.2, o: bicho(HERO, { exp: 'aburrido', brazoD: [.5, .1] }) }, { x: .2, z: -7.2, esc: 1.05, o: bicho({ cuerpo: '#1a1a22', pelo: '#241a22', pant: '#1a1a22', acc: 'corbata' }, { exp: 'carcajada' }) }]);
+  }
+};
+const lug = Q.get('lugar') || 'oficina';
+window.renderAt = (t) => { esc.abrir(); LUG[lug](t); };
+window.ready = Promise.all([document.fonts.load('700 50px Fredoka')]).catch(() => {});
+</script>
