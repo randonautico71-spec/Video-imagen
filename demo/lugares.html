@@ -1,0 +1,21 @@
+<!doctype html><html lang=es><meta charset=utf-8><title>Lugares</title>
+<style>
+  @font-face{font-family:Fredoka;src:url(../assets/fonts/fredoka-latin.woff2) format('woff2');font-weight:300 700}
+  html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}
+</style><canvas id=c></canvas>
+<script src="../engine/core/rng.js"></script><script src="../engine/draw/util.js"></script><script src="../engine/design/tokens.js"></script><script src="../engine/motion/ease.js"></script>
+<script src="../engine/cache/atlas.js"></script><script src="../engine/core/stage.js"></script><script src="../engine/text/texto.js"></script>
+<script src="../engine/realismo/base.js"></script><script src="../engine/estilos/bichos.js"></script><script src="../engine/estilos/shorts.js"></script>
+<script src="../engine/volumen/motor.js"></script><script src="../engine/volumen/mallas.js"></script><script src="../engine/volumen/tierra_datos.js"></script>
+<script src="../engine/volumen/modelos.js"></script><script src="../engine/volumen/persona.js"></script><script src="../engine/volumen/organico.js"></script><script src="../engine/volumen/marinos.js"></script><script src="../engine/volumen/fondos.js"></script>
+<script src="../engine/volumen/escenarios.js"></script><script src="../engine/volumen/historia.js"></script><script src="../engine/volumen/animales.js"></script><script src="../engine/volumen/felinos.js"></script><script src="../engine/volumen/fauna.js"></script><script src="../engine/volumen/atrezo.js"></script>
+<script src="../engine/estilos/curiosidad.js"></script>
+<script>
+/* LUGARES (revision): los escenarios viven en engine/estilos/curiosidad.js (VE.cur). Contorno de tinta (o.realista: sin contorno) y desenfoque por profundidad; personajes DENTRO del 3D.
+   ?lugar=oficina|neon|maquinas|oeste|castillo|saloon|premios|barrio|carretera|taller &t=s &plano=general|medio|primer &tinta=0|1 &mov=empuje|paneo|orbita|subida &k=0..1 */
+const Q = new URLSearchParams(location.search);
+const esc = VE.crearEscenario({ formato: 'vertical', estilo: 'DARK', ss: parseFloat(Q.get('ss') || '1') });
+const lug = Q.get('lugar') || 'oficina';
+window.renderAt = (t) => { esc.abrir(); VE.cur.lugar(esc, lug, t, Object.assign({ q: Q }, Q.get('mov') ? { mov: { tipo: Q.get('mov'), k: +(Q.get('k') || 0) } } : {})); };
+window.ready = Promise.all([document.fonts.load('700 50px Fredoka')]).catch(() => {});
+</script>

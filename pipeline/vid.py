@@ -71,6 +71,31 @@ def avisar_rango(meta, total_s):
               f"{'alarga' if total_s < r[0] else 'recorta'} el guion.")
 
 
+PLANTILLA_CURIOSIDAD = """/* Tipo CURIOSIDAD (docs/TIPO_CURIOSIDAD.md §4): una escena = un parrafo del guion, DECLARADA con VE.cur.escena.
+   lugar: VE.cur.lugares() -> oficina, saloon, neon, maquinas, premios, oeste, castillo, barrio, carretera, taller...
+   personajes: {nombre: {ficha: 'HERO'|'COMP'|'POLI'|'JEFE' u objeto, x, z, o: opciones de VE.bicho}} (docs/PERSONAJES_CURIOSIDAD.md)
+   acciones: [{en: 'palabra', quien, exp | gesto | ir: [x, z] | camina | giro}] -> ocurren cuando la voz dice esa palabra.
+   planos: automaticos (corte cada ~3 s pegado a una palabra, general / medio / primer, camara siempre en movimiento);
+           para fijarlos: planos: [{plano, mov, foco: 'nombre', en: 'palabra'}]. giro: true = ultimo plano en la cara. */
+const ANA = { ficha: 'HERO', x: .3, z: .6, o: { exp: 'aburrido' } };
+VE.proyecto({
+  estilo: 'DARK',
+  subtitulos: %s,                                           // una palabra cada vez; clave: ['palabra'] la pinta en amarillo (solo el giro)
+  escenas: [
+    (esc, t, ctx) => VE.cur.escena(esc, t, ctx, {           // 1. gancho (0-3 s): arranca en la cara
+      lugar: 'oficina', personajes: { ana: ANA }, habla: 'ana',
+      acciones: [{ en: 'secreto', quien: 'ana', exp: 'sorpresa', gesto: 'manos_cabeza' }] }),
+    (esc, t, ctx) => VE.cur.escena(esc, t, ctx, {           // 2. desarrollo
+      lugar: 'saloon', personajes: { ana: { ficha: 'HERO', x: -.4, z: -2.2, o: { sombrero: 'vaquero' } }, jefe: { ficha: 'JEFE', x: .8, z: -3.2, o: { sombrero: 'vaqueroN' } } },
+      acciones: [{ en: 'oeste', quien: 'jefe', gesto: 'senala' }] }),
+    (esc, t, ctx) => VE.cur.escena(esc, t, ctx, {           // 3. giro «Verás,...» + remate: SIN CTA ni letrero (como las referencias)
+      lugar: 'premios', personajes: { ana: { ficha: 'HERO', x: .2, z: -.8 } }, giro: true,
+      acciones: [{ en: 'premio', quien: 'ana', exp: 'carcajada', gesto: 'brazos_arriba' }] }),
+  ],
+});
+"""
+
+
 def cmd_nuevo(a):
     d = RAIZ / 'proyectos' / a.tema
     if d.exists():
@@ -90,7 +115,11 @@ def cmd_nuevo(a):
         sub, guia = False, None
     (d / 'meta.json').write_text(json.dumps(meta, indent=2, ensure_ascii=False))
     (d / 'guion.md').write_text('Primer parrafo = primera escena.\n\nSegundo parrafo = segunda escena.\n')
-    (d / 'escenas.js').write_text("""/* Diseno visual de este video. Herramientas: VE.real (paisajes y objetos), VE.short (rotulos, pastillas, letrero final), VE.trazo/VE.med (luz). */
+    if a.tipo == 'curiosidad':
+        (d / 'guion.md').write_text('Gancho: la pregunta o la situacion rara, en 1-2 frases (0-3 s).\n\nSegundo parrafo = segunda escena.\n\nAsi que... vuelta al gancho con el giro final.\n')
+        (d / 'escenas.js').write_text(PLANTILLA_CURIOSIDAD % json.dumps(sub))
+    else:
+      (d / 'escenas.js').write_text("""/* Diseno visual de este video. Herramientas: VE.real (paisajes y objetos), VE.short (rotulos, pastillas, letrero final), VE.trazo/VE.med (luz). */
 VE.proyecto({
   estilo: 'LAB',
   subtitulos: %s,

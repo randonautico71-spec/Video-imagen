@@ -10,6 +10,7 @@
        fondo(esc, tg, ctx)  {...},                    // opcional: capa persistente bajo las escenas
        escenas: [ (esc, t, ctx) => {...}, ... ],      // UNA por parrafo del guion, en orden
        subtitulos: false | { palabras (por grupo), tam (letra maxima), resalte } | { estilo: 'editorial', clave: [...], marca, tam },  // editorial = arriba (VE.ed)
+                                                                         // { estilo: 'palabra', tam, y, clave } = una palabra cada vez (tipo curiosidad, VE.cur)
        // Clips de video (p. ej. del kit-animaciones-3d) dentro de una escena: VE.clip(esc, 'nombre', t, {x,y,w,h,ajuste,alfa}) -> engine/video/clips.js
        progreso: true|false, transicion: {entrada, salida}
      });
@@ -78,7 +79,8 @@
     const esc = VE.crearEscenario({ formato: lienzo, estilo: CFG.estilo || meta.estilo || 'LAB', ss: parseFloat(Q.get('ss') || '1.5') });
     VE.__esc = esc; VE.lintCfg = CFG.lint || {};
     const editorial = CFG.subtitulos && CFG.subtitulos.estilo === 'editorial';      // subtitulos arriba (VE.ed): el cuerpo empieza debajo
-    const zonas = VE.zonas(esc, CFG.subtitulos !== false && !editorial);
+    const unaPalabra = CFG.subtitulos && CFG.subtitulos.estilo === 'palabra';        // tipo curiosidad: una palabra cada vez, centrada (VE.cur.subtitulo)
+    const zonas = VE.zonas(esc, CFG.subtitulos !== false && !editorial && !unaPalabra);
     if (editorial) { const d = Math.round((esc.vertical ? 190 : 130) * esc.k); zonas.cuerpo.y += d; zonas.cuerpo.h -= d; zonas.cuerpo.cy = zonas.cuerpo.y + zonas.cuerpo.h / 2; }
     const x = esc.ctx, W = esc.W, H = esc.H;
 
@@ -87,7 +89,7 @@
     const ox = out.getContext('2d', { alpha: false }); ox.imageSmoothingQuality = 'high';
 
     const subOpt = Object.assign({ palabras: esc.vertical ? 5 : 7, tam: esc.vertical ? 76 : 58 }, CFG.subtitulos || {});
-    const grupos = CFG.subtitulos === false ? [] : VE.agruparSubtitulos(palabras, subOpt);
+    const grupos = CFG.subtitulos === false || unaPalabra ? [] : VE.agruparSubtitulos(palabras, subOpt);
     const tr = Object.assign({ entrada: 0.35, salida: 0.25 }, CFG.transicion || {});
     const esce = unidades.map(e => Object.assign({}, e, { pal: palabras.slice(e.palabras[0], e.palabras[1]) }));
     const v = env.valores, tasa = env.tasa;
@@ -118,7 +120,8 @@
       x.restore();
       x.setTransform(esc.ss, 0, 0, esc.ss, 0, 0);
       const g = VE.grupoEn(grupos, tg);
-      if (editorial) VE.ed.subtitulos(esc, grupos, tg, subOpt);
+      if (unaPalabra) VE.cur.subtitulo(esc, palabras, tg, subOpt);
+      else if (editorial) VE.ed.subtitulos(esc, grupos, tg, subOpt);
       else if (g) VE.texto.subtitulo(esc, g, tg, Object.assign({ caja: zonas.sub, resalte: esc.estilo.aviso }, subOpt));
       if (CFG.progreso !== false) {
         const h = 6 * esc.k;

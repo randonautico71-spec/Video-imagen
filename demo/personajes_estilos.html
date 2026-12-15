@@ -1,0 +1,84 @@
+<!doctype html><meta charset=utf-8><title>Estilos de personaje</title>
+<style>@font-face{font-family:Fredoka;src:url(../assets/fonts/fredoka-latin.woff2) format('woff2');font-weight:300 700}html,body{margin:0;background:#111}</style>
+<canvas id=c width=2400 height=1500></canvas>
+<script>
+/* Catalogo de estilos de personaje para elegir (revision, no es un video). 8 estilos x 3 personajes (protagonista, companero, autoridad) con 3 expresiones. */
+const c = document.getElementById('c').getContext('2d'), OL = '#1a1020', PIEL = '#f6efe6';
+const ROLES = [
+  { n: 'protagonista', cuerpo: '#f08a1c', sombra: '#b8560a', pelo: '#6b3b1e', acc: 'camara', pant: '#3a3550', ex: 'neutro' },
+  { n: 'compañero', cuerpo: '#3b4a96', sombra: '#232d66', pelo: '#241a22', acc: 'gafas', pant: '#2a2a40', ex: 'sorpresa' },
+  { n: 'autoridad', cuerpo: '#223a6a', sombra: '#12224a', pelo: '#1a1a22', acc: 'gorra', pant: '#1a2038', ex: 'sonrisa' }];
+const el = (x, y, rx, ry, fill, stroke, lw) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.lineWidth = lw; c.strokeStyle = stroke; c.stroke(); } };
+const ln = (pts, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); };
+function cara(x, y, r, ex, o = {}) { // r = radio de cabeza; ojos puntos, cejas, boca
+  const ey = y - r * 0.02, dx = r * 0.36, op = o.sinCejas;
+  if (ex === 'sorpresa') { for (const s of [-1, 1]) { el(x + s * dx, ey, r * 0.16, r * 0.2, '#fff', OL, r * 0.05); el(x + s * dx, ey, r * 0.06, r * 0.07, OL); } el(x, y + r * 0.45, r * 0.12, r * 0.17, OL); if (!op) { ln([[x - dx - r * .14, ey - r * .38], [x - dx + r * .12, ey - r * .44]], OL, r * 0.06); ln([[x + dx - r * .12, ey - r * .44], [x + dx + r * .14, ey - r * .38]], OL, r * 0.06); } }
+  else if (ex === 'sonrisa') { for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s * dx, ey + r * 0.04, r * 0.11, Math.PI, 0); c.lineWidth = r * 0.07; c.strokeStyle = OL; c.lineCap = 'round'; c.stroke(); } c.beginPath(); c.arc(x, y + r * 0.28, r * 0.3, 0.15, Math.PI - 0.15); c.lineWidth = r * 0.07; c.stroke(); }
+  else { for (const s of [-1, 1]) { el(x + s * dx, ey, r * 0.075, r * 0.09, OL); ln([[x + s * dx - r * .17, ey - r * .17], [x + s * dx + r * .17, ey - r * .17]], OL, r * 0.065); }
+    ln([[x - r * .16, y + r * .42], [x + r * .16, y + r * .42]], OL, r * 0.06); } }
+function acc(x, y, rx, ry, a, o = {}) { // accesorios sobre la cabeza
+  if (a === 'gafas') { for (const s of [-1, 1]) { el(x + s * rx * 0.4, y - ry * 0.02, rx * 0.22, rx * 0.22, 'rgba(255,255,255,0.35)', OL, rx * 0.05); } ln([[x - rx * 0.18, y - ry * 0.02], [x + rx * 0.18, y - ry * 0.02]], OL, rx * 0.05); }
+  if (a === 'gorra') { c.fillStyle = '#10204a'; c.beginPath(); c.ellipse(x, y - ry * 0.55, rx * 1.02, ry * 0.5, 0, Math.PI, 2 * Math.PI); c.fill(); c.lineWidth = rx * 0.07; c.strokeStyle = OL; c.stroke(); c.fillStyle = '#10204a'; c.fillRect(x - rx * 1.1, y - ry * 0.58, rx * 1.5, ry * 0.12); c.strokeRect(x - rx * 1.1, y - ry * 0.58, rx * 1.5, ry * 0.12); el(x, y - ry * 0.8, rx * 0.11, rx * 0.11, '#ffd400'); } }
+function pelo(x, y, rx, ry, col, grande) { if (!col) return; c.fillStyle = col; c.beginPath(); c.ellipse(x, y - ry * 0.52, rx * 1.02, ry * (grande || 0.48), 0, Math.PI, 2 * Math.PI); c.fill(); c.lineWidth = rx * 0.07; c.strokeStyle = OL; c.stroke(); }
+function camara(x, y, s) { ln([[x - s * .5, y - s * .9], [x, y], [x + s * .6, y - s * .9]], '#2a2230', s * 0.1); c.fillStyle = '#2a2230'; c.fillRect(x - s * .2, y - s * .1, s * .4, s * .3); }
+const sombraSuelo = (x, y, w) => { el(x, y, w, w * 0.2, 'rgba(0,0,0,0.3)'); };
+
+const ESTILOS = [
+ { n: '1. Alubia (referencia)', f(x, y, s, r) { sombraSuelo(x, y, s * .32);
+   for (const sg of [-1, 1]) { ln([[x, y - s * .8], [x + sg * s * .13, y]], OL, s * .075); ln([[x, y - s * .8], [x + sg * s * .13, y]], r.pant, s * .04); el(x + sg * s * .13 + 4, y, s * .07, s * .03, '#2b2233'); }
+   const g = c.createLinearGradient(x - s * .3, 0, x + s * .3, 0); g.addColorStop(0, r.cuerpo); g.addColorStop(1, r.sombra); el(x, y - s * 1.08, s * .3, s * .4, g, OL, s * .035);
+   for (const sg of [-1, 1]) { ln([[x + sg * s * .27, y - s * 1.2], [x + sg * s * .33, y - s * .88]], OL, s * .075); ln([[x + sg * s * .27, y - s * 1.2], [x + sg * s * .33, y - s * .88]], r.cuerpo, s * .04); }
+   if (r.acc === 'camara') camara(x, y - s * 1.02, s * .3);
+   const hy = y - s * 1.7; el(x, hy, s * .27, s * .31, PIEL, OL, s * .035); if (r.acc !== 'gorra') pelo(x, hy, s * .27, s * .31, r.pelo); cara(x, hy, s * .27, r.ex); acc(x, hy, s * .27, s * .31, r.acc); } },
+ { n: '2. Palo limpio', f(x, y, s, r) { sombraSuelo(x, y, s * .3); const w = s * .06;
+   ln([[x, y - s * .85], [x - s * .22, y]], OL, w); ln([[x, y - s * .85], [x + s * .2, y]], OL, w); ln([[x, y - s * 1.5], [x, y - s * .85]], r.cuerpo, w * 1.4);
+   ln([[x, y - s * 1.4], [x - s * .32, y - s * 1.05]], OL, w); ln([[x, y - s * 1.4], [x + s * .3, y - s * 1.1]], OL, w);
+   if (r.acc === 'camara') camara(x, y - s * 1.2, s * .22);
+   const hy = y - s * 1.78; el(x, hy, s * .22, s * .22, PIEL, OL, w); cara(x, hy, s * .22, r.ex); acc(x, hy, s * .22, s * .22, r.acc === 'camara' ? '' : r.acc); } },
+ { n: '3. Cabezón', f(x, y, s, r) { sombraSuelo(x, y, s * .34);
+   for (const sg of [-1, 1]) { ln([[x + sg * s * .1, y - s * .35], [x + sg * s * .12, y]], OL, s * .1); ln([[x + sg * s * .1, y - s * .35], [x + sg * s * .12, y]], r.pant, s * .06); el(x + sg * s * .13, y, s * .09, s * .04, '#2b2233'); }
+   el(x, y - s * .66, s * .23, s * .27, r.cuerpo, OL, s * .035); for (const sg of [-1, 1]) { ln([[x + sg * s * .2, y - s * .75], [x + sg * s * .3, y - s * .52]], OL, s * .08); ln([[x + sg * s * .2, y - s * .75], [x + sg * s * .3, y - s * .52]], r.cuerpo, s * .045); }
+   if (r.acc === 'camara') camara(x, y - s * .66, s * .2);
+   const hy = y - s * 1.35, R = s * .46; el(x, hy, R, R * .95, PIEL, OL, s * .035); if (r.acc !== 'gorra') pelo(x, hy, R, R * .95, r.pelo, .4); cara(x, hy + R * .06, R * .78, r.ex); acc(x, hy, R, R * .95, r.acc); } },
+ { n: '4. Recorte plano', f(x, y, s, r) { el(x + 6, y + 4, s * .3, s * .06, 'rgba(0,0,0,0.3)');
+   c.fillStyle = r.pant; c.fillRect(x - s * .15, y - s * .7, s * .11, s * .7); c.fillRect(x + s * .04, y - s * .7, s * .11, s * .7);
+   c.fillStyle = r.cuerpo; c.beginPath(); c.roundRect(x - s * .28, y - s * 1.35, s * .56, s * .7, s * .12); c.fill(); c.fillStyle = r.sombra; c.fillRect(x + s * .06, y - s * 1.3, s * .2, s * .6);
+   c.fillStyle = r.cuerpo; c.fillRect(x - s * .42, y - s * 1.3, s * .14, s * .5); c.fillRect(x + s * .28, y - s * 1.3, s * .14, s * .5);
+   if (r.acc === 'camara') camara(x, y - s * 1.1, s * .24);
+   const hy = y - s * 1.65; el(x, hy, s * .26, s * .27, PIEL); if (r.acc !== 'gorra') { c.fillStyle = r.pelo; c.beginPath(); c.ellipse(x, hy - s * .12, s * .27, s * .17, 0, Math.PI, 2 * Math.PI); c.fill(); } cara(x, hy, s * .26, r.ex, { sinCejas: 0 }); acc(x, hy, s * .26, s * .27, r.acc); } },
+ { n: '5. Gelatina', f(x, y, s, r) { sombraSuelo(x, y, s * .36);
+   for (const sg of [-1, 1]) el(x + sg * s * .14, y - s * .04, s * .1, s * .05, '#2b2233');
+   const g = c.createLinearGradient(x - s * .35, 0, x + s * .35, 0); g.addColorStop(0, r.cuerpo); g.addColorStop(1, r.sombra);
+   c.beginPath(); c.moveTo(x - s * .34, y - s * .05); c.bezierCurveTo(x - s * .5, y - s * 1.1, x - s * .3, y - s * 1.85, x, y - s * 1.85); c.bezierCurveTo(x + s * .3, y - s * 1.85, x + s * .5, y - s * 1.1, x + s * .34, y - s * .05); c.closePath(); c.fillStyle = g; c.fill(); c.lineWidth = s * .035; c.strokeStyle = OL; c.stroke();
+   for (const sg of [-1, 1]) { ln([[x + sg * s * .36, y - s * .9], [x + sg * s * .5, y - s * .65]], OL, s * .08); ln([[x + sg * s * .36, y - s * .9], [x + sg * s * .5, y - s * .65]], r.cuerpo, s * .045); }
+   if (r.acc === 'camara') camara(x, y - s * .55, s * .22);
+   const hy = y - s * 1.3; cara(x, hy, s * .36, r.ex); acc(x, hy, s * .3, s * .3, r.acc === 'camara' ? '' : r.acc); if (r.acc === 'gorra') {} } },
+ { n: '6. Geométrico', f(x, y, s, r) { sombraSuelo(x, y, s * .3);
+   for (const sg of [-1, 1]) { ln([[x + sg * s * .1, y - s * .65], [x + sg * s * .13, y]], OL, s * .07); c.fillStyle = '#2b2233'; c.fillRect(x + sg * s * .13 - s * .06, y - s * .03, s * .14, s * .05); }
+   c.beginPath(); c.moveTo(x - s * .26, y - s * 1.3); c.lineTo(x + s * .26, y - s * 1.3); c.lineTo(x + s * .34, y - s * .62); c.lineTo(x - s * .34, y - s * .62); c.closePath(); c.fillStyle = r.cuerpo; c.fill(); c.lineWidth = s * .035; c.strokeStyle = OL; c.stroke();
+   for (const sg of [-1, 1]) ln([[x + sg * s * .26, y - s * 1.25], [x + sg * s * .42, y - s * .85]], OL, s * .07);
+   if (r.acc === 'camara') camara(x, y - s * 1.05, s * .22);
+   const hy = y - s * 1.72, h = s * .27; c.beginPath(); c.roundRect(x - h, hy - h, h * 2, h * 2, h * .18); c.fillStyle = PIEL; c.fill(); c.lineWidth = s * .035; c.strokeStyle = OL; c.stroke();
+   if (r.acc !== 'gorra') { c.fillStyle = r.pelo; c.fillRect(x - h, hy - h, h * 2, h * .45); c.strokeRect(x - h, hy - h, h * 2, h * .45); } cara(x, hy + h * .1, h * .95, r.ex); acc(x, hy, h, h, r.acc); } },
+ { n: '7. Muñeco articulado', f(x, y, s, r) { sombraSuelo(x, y, s * .32);
+   for (const sg of [-1, 1]) { ln([[x + sg * s * .1, y - s * .8], [x + sg * s * .16, y]], OL, s * .13); ln([[x + sg * s * .1, y - s * .8], [x + sg * s * .16, y]], r.pant, s * .085); }
+   ln([[x, y - s * 1.45], [x, y - s * .8]], OL, s * .42); ln([[x, y - s * 1.45], [x, y - s * .8]], r.cuerpo, s * .36);
+   for (const sg of [-1, 1]) { ln([[x + sg * s * .24, y - s * 1.35], [x + sg * s * .36, y - s * .85]], OL, s * .12); ln([[x + sg * s * .24, y - s * 1.35], [x + sg * s * .36, y - s * .85]], r.cuerpo, s * .075); }
+   if (r.acc === 'camara') camara(x, y - s * 1.05, s * .22);
+   const hy = y - s * 1.75; el(x, hy, s * .25, s * .25, PIEL, OL, s * .035); if (r.acc !== 'gorra') pelo(x, hy, s * .25, s * .25, r.pelo); cara(x, hy, s * .25, r.ex); acc(x, hy, s * .25, s * .25, r.acc); } },
+ { n: '8. Huevo entero', f(x, y, s, r) { sombraSuelo(x, y, s * .34);
+   for (const sg of [-1, 1]) { ln([[x + sg * s * .12, y - s * .2], [x + sg * s * .14, y]], OL, s * .06); el(x + sg * s * .16, y - s * .01, s * .09, s * .04, '#2b2233'); }
+   const g = c.createLinearGradient(x - s * .4, 0, x + s * .4, 0); g.addColorStop(0, r.cuerpo); g.addColorStop(1, r.sombra);
+   c.beginPath(); c.moveTo(x - s * .38, y - s * .75); c.bezierCurveTo(x - s * .4, y - s * 1.7, x - s * .22, y - s * 2, x, y - s * 2); c.bezierCurveTo(x + s * .22, y - s * 2, x + s * .4, y - s * 1.7, x + s * .38, y - s * .75); c.bezierCurveTo(x + s * .34, y - s * .15, x - s * .34, y - s * .15, x - s * .38, y - s * .75); c.fillStyle = g; c.fill(); c.lineWidth = s * .035; c.strokeStyle = OL; c.stroke();
+   for (const sg of [-1, 1]) { ln([[x + sg * s * .38, y - s * .95], [x + sg * s * .5, y - s * .75]], OL, s * .06); }
+   const hy = y - s * 1.5; el(x, hy + s * .12, s * .3, s * .22, PIEL, null); cara(x, hy, s * .3, r.ex); if (r.acc === 'camara') camara(x, y - s * .85, s * .22); acc(x, hy, s * .3, s * .3, r.acc === 'camara' ? '' : r.acc); } }
+];
+const COLS = 4, CW = 600, CH = 750;
+ESTILOS.forEach((e, i) => { const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH + 0;
+  const g = c.createLinearGradient(0, cy, 0, cy + CH); g.addColorStop(0, '#1d2250'); g.addColorStop(0.62, '#3a2f78'); g.addColorStop(1, '#5a3a8a'); c.fillStyle = g; c.fillRect(cx, cy, CW, CH);
+  c.fillStyle = 'rgba(255,60,170,0.18)'; c.fillRect(cx, cy + CH * 0.62, CW, CH * 0.38);
+  ROLES.forEach((r, j) => { const s = j === 1 ? 300 : 320; e.f(cx + 105 + j * 195, cy + 640, s * (j === 1 ? .92 : 1) * .68, r); });
+  c.fillStyle = '#fff'; c.font = '700 30px Fredoka, sans-serif'; c.textAlign = 'center'; c.lineWidth = 7; c.strokeStyle = '#0c0818'; c.lineJoin = 'round'; c.strokeText(e.n, cx + CW / 2, cy + 56); c.fillText(e.n, cx + CW / 2, cy + 56);
+  c.strokeStyle = '#000'; c.lineWidth = 4; c.strokeRect(cx, cy, CW, CH); });
+window.ready = document.fonts.load('700 30px Fredoka').catch(() => {});
+</script>

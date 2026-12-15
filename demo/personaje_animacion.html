@@ -1,0 +1,28 @@
+<!doctype html><html lang=es><meta charset=utf-8><title>Animacion del personaje</title>
+<style>@font-face{font-family:Fredoka;src:url(../assets/fonts/fredoka-latin.woff2) format('woff2');font-weight:300 700}html,body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id=c width=2400 height=2160></canvas>
+<script src="../engine/estilos/bichos.js"></script>
+<script>
+/* Hoja de animacion de VE.bicho: ciclo de paso (8 fases, pie de apoyo pegado al suelo), habla, parpadeo y gestos.
+   ?fila=... no; todo en una hoja. renderAt(t) desplaza el tiempo base. */
+const cv = document.getElementById('c'), c = cv.getContext('2d'), B = VE.bicho;
+const HERO = { cuerpo: '#f08a1c', pelo: '#6b3b1e', acc: 'camara', pant: '#3a3550' }, COMP = { cuerpo: '#3b4a96', pelo: '#241a22', gafas: 1, pant: '#2a2a40' }, POLI = { cuerpo: '#223a6a', sombrero: 'gorra', pant: '#1a2038', acc: 'corbata' };
+function rot(t, x, y) { c.fillStyle = '#e8e0f0'; c.font = '600 30px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText(t, x, y); }
+window.renderAt = (T) => {
+  const g = c.createLinearGradient(0, 0, 0, 2160); g.addColorStop(0, '#3a3458'); g.addColorStop(1, '#17142a'); c.fillStyle = g; c.fillRect(0, 0, 2400, 2160);
+  // fila 1: ciclo de paso (el personaje avanza AVANCE por ciclo: la marca del suelo no se mueve bajo el pie de apoyo)
+  c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(0, 660, 2400, 8);
+  for (let i = 0; i < 8; i++) { const ph = i / 8, x = 160 + i * 290; B.dibujar(c, x, 660, 280, Object.assign({}, HERO, { camina: 1, ph, t: T + ph / 1.6, exp: 'aburrido' })); rot('fase ' + i + '/8', x, 715); }
+  rot('CICLO DE PASO: apoyo 60 % (pie fijo), vuelo 40 %, cadera baja en cada apoyo, talón-punta, brazos opuestos', 1200, 50);
+  // fila 2: habla (amplitud 0..1) y parpadeo
+  const hab = [0, .25, .5, .8, 1]; hab.forEach((h, i) => { const x = 170 + i * 260; B.dibujar(c, x, 1330, 280, Object.assign({}, COMP, { t: T + 1, habla: h, exp: i < 3 ? 'aburrido' : 'pícaro' })); rot('habla ' + h, x, 1390); });
+  [0, .04, .1, .14].forEach((dt, i) => { const x = 1520 + i * 250; B.dibujar(c, x, 1330, 280, Object.assign({}, POLI, { t: 3.4 * 3 - .0 + dt + 0.0, semilla: 0, exp: 'sospecha' })); rot('parpadeo', x, 1390); });
+  rot('BOCA CON LA VOZ (ctx.voz) · PARPADEO AUTOMÁTICO · RESPIRACIÓN', 1200, 790);
+  // fila 3: gestos (con rebote al entrar)
+  const G = [['saluda', 'sorpresa'], ['senala', 'pícaro'], ['encoge', 'preocupado'], ['piensa', 'sospecha'], ['manos_cabeza', 'sorpresa'], ['brazos_arriba', 'carcajada'], ['rie', 'carcajada']];
+  G.forEach(([ge, ex], i) => { const x = 180 + i * 340; B.dibujar(c, x, 2050, 290, Object.assign({}, i % 2 ? COMP : HERO, { t: T + i, gesto: ge, tg: .8, exp: ex, giro: i === 1 ? .6 : 0 })); rot(ge, x, 2100); });
+  rot('GESTOS', 1200, 1450);
+};
+window.ready = document.fonts.load('600 30px Fredoka').catch(() => {});
+renderAt(0);
+</script>

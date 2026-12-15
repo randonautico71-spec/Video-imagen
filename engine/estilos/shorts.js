@@ -52,7 +52,9 @@
     esc.ctx.save(); esc.ctx.globalAlpha *= a; esc.ctx.fillStyle = '#fff'; esc.ctx.beginPath(); esc.ctx.arc(cx, cy, r * 0.55, 0, 7); esc.ctx.fill(); esc.ctx.restore();
   };
   /* Letrero final. t = tiempo local de la escena; tInicio = instante en que debe entrar (p. ej. la palabra 'sigue'). Se dibuja al CENTRO (cy, por defecto 700). */
-  S.logoYT = function () { if (!S._lyt) { S._lyt = new Image(); S._lyt.src = '/assets/logo_youtube.png'; } return S._lyt; };
+  // ruta del logo relativa a este script: vale servido por http (render) y abierto como fichero (demos, autotest)
+  const RAIZ = ((document.currentScript && document.currentScript.src) || '').replace(/engine\/estilos\/shorts\.js.*$/, '') || '/';
+  S.logoYT = function () { if (!S._lyt) { S._lyt = new Image(); S._lyt.src = RAIZ + 'assets/logo_youtube.png'; } return S._lyt; };
   if (typeof Image !== 'undefined') S.logoYT();
   S.letrero = function (esc, t, tInicio, o = {}) {
     const k = VE.tramo(t, tInicio - 0.15, 0.8, E.elastico); if (k <= 0) return 0; const x = esc.ctx, cx = o.cx == null ? esc.seguro.cx : o.cx, cy = o.cy == null ? 700 : o.cy;
