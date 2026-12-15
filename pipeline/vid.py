@@ -88,11 +88,9 @@ VE.proyecto({
     (esc, t, ctx) => VE.cur.escena(esc, t, ctx, {           // 2. desarrollo
       lugar: 'saloon', personajes: { ana: { ficha: 'HERO', x: -.4, z: -2.2, o: { sombrero: 'vaquero' } }, jefe: { ficha: 'JEFE', x: .8, z: -3.2, o: { sombrero: 'vaqueroN' } } },
       acciones: [{ en: 'oeste', quien: 'jefe', gesto: 'senala' }] }),
-    (esc, t, ctx) => {                                      // 3. giro + cierre: «Asi que...» y letrero SIGUE A @randonautico
-      VE.cur.escena(esc, t, ctx, { lugar: 'premios', personajes: { ana: { ficha: 'HERO', x: .2, z: -.8 } }, giro: true,
-        acciones: [{ en: 'premio', quien: 'ana', exp: 'carcajada', gesto: 'brazos_arriba' }] });
-      VE.ed.cierre(esc, t, ctx.dur - 2.2, { captura: VE.ed.captura(esc, 'cierre') });
-    },
+    (esc, t, ctx) => VE.cur.escena(esc, t, ctx, {           // 3. giro «Verás,...» + remate: SIN CTA ni letrero (como las referencias)
+      lugar: 'premios', personajes: { ana: { ficha: 'HERO', x: .2, z: -.8 } }, giro: true,
+      acciones: [{ en: 'premio', quien: 'ana', exp: 'carcajada', gesto: 'brazos_arriba' }] }),
   ],
 });
 """

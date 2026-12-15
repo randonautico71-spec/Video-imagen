@@ -1,7 +1,7 @@
 # TIPO CURIOSIDAD — Short de historia con giro: personajes 2D sencillos en un mundo 3D
 
 Estilo de un canal nuevo (de @randonautico o aparte; decide el usuario). Referencia: el canal de YouTube `@ricksclips3000` («Ricks Clips») y un Short suyo que pasó el usuario (45 s, 720×1280). **Se copia la manera de construir el vídeo, no sus textos ni sus temas.**
-Diseño de los personajes y del mundo: `docs/PERSONAJES_CURIOSIDAD.md`. Motor: `engine/estilos/curiosidad.js` (`VE.cur`, lugares y cámara) + `engine/estilos/bichos.js` (`VE.bicho`, personajes). Revisión de lugares: `demo/lugares.html?lugar=…&plano=…&mov=…&k=…`.
+Diseño de los personajes y del mundo: `docs/PERSONAJES_CURIOSIDAD.md`. **Para un Project de claude.ai**: `chat/INSTRUCCIONES_PROYECTO_CURIOSIDAD.md` (instrucciones) y `chat/CONTEXTO_PROYECTO_CURIOSIDAD.md` (conocimiento). Motor: `engine/estilos/curiosidad.js` (`VE.cur`, lugares y cámara) + `engine/estilos/bichos.js` (`VE.bicho`, personajes). Revisión de lugares: `demo/lugares.html?lugar=…&plano=…&mov=…&k=…`.
 
 ## 0. Qué está verificado y qué no
 - **Visto directamente** (página pública del canal, nov-dic 2026): 45 Shorts con título y vistas. Formato = curiosidad real (historia, ciencia, psicología, economía) contada como historia con paradoja. Títulos «Why…», «How…», «The … That …»; vistas altas 15–36 M en los de objeto/persona/lugar concreto (*The Ancient Jar That Warned an Empire*, *Why Perfect Railroads Don't Work*, *The Job Nobody Wants in Japan*), bajas (175–660 K) en los abstractos (*The Science Behind Slot Machines*, *Every Memory Has a Price*). Los últimos títulos son clips de humor aparte: **no** se copian.
@@ -12,11 +12,11 @@ Diseño de los personajes y del mundo: `docs/PERSONAJES_CURIOSIDAD.md`. Motor: `
 | | |
 |---|---|
 | Formato | vertical 1080×1920, 30 fps, `ss 1` (el 3D ya sale nítido; coste por fotograma pendiente de medir en un render real) |
-| Duración | **45–65 s** (medido en 9 Shorts del canal de referencia: 45–65 s; media 56 s). Puesto así en `config/tipos.json` → `curiosidad.duracion_s`; si el usuario quiere otro rango, se cambia ahí |
+| Duración | **45–65 s** por defecto (medido en 9 Shorts del canal de referencia; media 56 s; con Carmen ≈ 130–185 palabras). Más largo **solo si el usuario lo pide** (hasta 180 s, `duracion_ampliable_s`), con la misma estructura y proporciones |
 | Voz | Carmen (ElevenLabs, peninsular), como el resto de shorts (`docs/TIPO_SHORT.md` §4, `estimate_only` primero, `generations_count = 1`) |
 | Música | `curiosos`, −14 LUFS (no cambiarla sin que lo pida) |
 | Subtítulos | **una palabra cada vez**, grandes, centrados (§5) |
-| Cierre | letrero `SIGUE A @randonautico` (o el del canal nuevo si el usuario lo define) |
+| Cierre | **sin CTA ni letrero** (las referencias no lo llevan): el vídeo acaba en el remate (`letrero_final: false`, cola 0,8 s) |
 | Entrega | MP4 pesado + ligero < 10 MB |
 
 ## 2. Guion: historia con giro — fórmula medida en `docs/GUION_CURIOSIDAD.md`
@@ -46,14 +46,14 @@ Diseño de los personajes y del mundo: `docs/PERSONAJES_CURIOSIDAD.md`. Motor: `
 - **Director automático: `VE.cur.escena(esc, t, ctx, def)`**: la forma normal de escribir `escenas.js` (una escena = un párrafo), declarada en vez de programada:
   - `lugar`, `personajes: {nombre: {ficha: 'HERO'|'COMP'|'POLI'|'JEFE' u objeto, x, z, o}}`, `habla: 'nombre'` (boca con la voz; sin él, narrador).
   - `acciones: [{en: 'palabra' (n) o t, quien, exp | gesto (dura) | ir: [x, z] (dur, camina solo) | camina | giro}]`: pasan cuando la voz dice esa palabra.
-  - Planos automáticos: un corte cada ~3 s (`cada`) pegado al inicio de una palabra, rotando general / medio / primer con movimiento de cámara y foco en los personajes; la 1.ª escena arranca en la cara (gancho); `giro: true` cierra la escena en primer plano del protagonista. Para fijarlos: `planos: [{plano, mov, foco: 'nombre', en: 'palabra', lugar}]`. `VE.cur.planos(ctx, def)` devuelve la lista para revisarla.
+  - Planos automáticos: un plano nuevo cada ~2,5 s (`cada`) que empieza en una palabra; **sin corte seco**: la cámara viaja ~1 s del plano anterior al nuevo (`transicion`; `corte: true` en un plano = corte seco), rotando general / medio / primer con movimiento de cámara y foco en los personajes; la 1.ª escena arranca en la cara (gancho); `giro: true` cierra la escena en primer plano del protagonista. Para fijarlos: `planos: [{plano, mov, foco: 'nombre', en: 'palabra', lugar}]`. `VE.cur.planos(ctx, def)` devuelve la lista para revisarla.
 - **Lugar propio de un vídeo**: `VE.cur.registrar('nombre', fn)` con las piezas de `VE.cur.piezas` (caja, cil, esf, TX, CAM, render2, gente…), copiando la forma de un lugar de `curiosidad.js`.
 - **Subtítulo de una palabra**: `subtitulos: {estilo: 'palabra', tam, y, clave: ['palabra del giro']}` en `escenas.js`; lo pinta el runner con `VE.cur.subtitulo` (§5).
-- **Cierre**: `VE.ed.cierre(esc, t, ctx.dur - 2.2, {captura: VE.ed.captura(esc, 'cierre')})` en la última escena (oscurece y muestra «SIGUE A @randonautico»).
+- **Cierre**: ninguno. Este tipo **no lleva CTA ni letrero** (decisión del usuario: igual que las referencias). `VE.ed.cierre` solo si el usuario lo pide para un vídeo concreto.
 - Falta (mejoras, no bloquean): acciones de coger objeto y sentarse; medir el coste real de render por fotograma.
 
 ## 5. Subtítulos
-Una palabra cada vez (como en la referencia; `VE.cur.subtitulo`), centrada, tipografía Fredoka 700, ~4 % del alto (`tam` 78), entra con un pequeño salto, trazo oscuro grueso para legibilidad sobre cualquier luz, a ~72 % de la altura (`y`; zonas seguras estimadas, sin verificar). Sin palabra resaltada de color salvo la clave del giro (`clave`, amarillo `#ffd54a`).
+Una palabra cada vez (como en la referencia; `VE.cur.subtitulo`), centrada, tipografía Fredoka 700, ~4 % del alto (`tam` 78), entra con un pequeño salto, trazo oscuro grueso para legibilidad sobre cualquier luz, a ~72 % de la altura (`y`; zonas seguras estimadas, sin verificar). Sin palabra resaltada de color, como en las referencias (`clave` existe, amarillo `#ffd54a`, solo si el usuario lo pide).
 
 ## 6. Flujo de producción
 1. `python3 pipeline/vid.py nuevo <tema> --tipo curiosidad` (crea `escenas.js` con la plantilla de `VE.cur`: gancho en primer plano, desarrollo, giro y letrero).

@@ -60,7 +60,7 @@
     "viable_en": "Code y, si el contenedor del chat tiene Chromium y ffmpeg, tambien un chat de Project (ver chat/bootstrap.sh). Render medido: ~6 fotogramas/s con 4 procesos."
   },
   "curiosidad": {
-    "descripcion": "Curiosidad con giro (estilo @ricksclips3000): personajes 2D sencillos (VE.bicho) en lugares 3D iluminados (VE.cur), vertical 9:16, voz Carmen, subtitulo de una palabra y letrero final.",
+    "descripcion": "Curiosidad con giro (estructura de @ricksclips3000): personajes 2D sencillos (VE.bicho) en lugares 3D (VE.cur), vertical 9:16, subtitulo de una palabra. SIN CTA ni letrero final (las referencias no lo llevan): el video acaba en el remate.",
     "formato": "short",
     "lienzo": "vertical",
     "voz": "carmen",
@@ -76,15 +76,19 @@
     "crf": 17,
     "calidad_jpeg": 0.97,
     "lufs": -14,
-    "cola_s": 2.0,
+    "cola_s": 0.8,
     "ligero_MB": 9.5,
     "subtitulos": {
       "estilo": "palabra",
       "tam": 78
     },
     "gancho_s": 3,
-    "letrero_final": true,
+    "letrero_final": false,
     "guia": "docs/TIPO_CURIOSIDAD.md",
-    "viable_en": "Code (Chromium con WebGL2 por CPU). Coste por fotograma pendiente de medir en un render real; los fotogramas de lugares.html tardan ~1-3 s a ss 1."
+    "viable_en": "Code (Chromium con WebGL2 por CPU). Coste por fotograma pendiente de medir en un render real; los fotogramas de lugares.html tardan ~1-3 s a ss 1.",
+    "duracion_ampliable_s": [
+      65,
+      180
+    ]
   }
 }

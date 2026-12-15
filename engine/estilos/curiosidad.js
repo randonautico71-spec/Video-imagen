@@ -113,7 +113,7 @@ const HERO = { cuerpo: '#f08a1c', pelo: '#6b3b1e', acc: 'camara', pant: '#3a3550
 const bicho = (o, ex) => Object.assign({}, o, ex);
 let POST = {};
 /* Camara del plano: 'general' usa la del lugar; 'medio' se acerca al protagonista (foco = [x, z] de sus pies) con el fondo desenfocado. */
-const CAM = (general, foco, o = {}) => { const tq = qp('tinta'), conT = O.tinta != null ? !!O.tinta : tq ? tq === '1' : o.realista !== true, tinta = conT ? { fuerza: 1, grosor: o.grosor || 2.6, color: o.tinta || '#14101a', local: .35, umbral: .01 } : null;   // contorno de dibujo (casi todas las referencias); o.realista = sin contorno (estilo del video de coches)
+const CAM1 = (general, foco, o = {}) => { const tq = qp('tinta'), conT = O.tinta != null ? !!O.tinta : tq ? tq === '1' : o.realista !== true, tinta = conT ? { fuerza: 1, grosor: o.grosor || 2.6, color: o.tinta || '#14101a', local: .35, umbral: .01 } : null;   // contorno de dibujo (casi todas las referencias); o.realista = sin contorno (estilo del video de coches)
   if (O.foco) foco = O.foco; else if (O.personajes && O.personajes[0]) foco = [O.personajes[0].x, O.personajes[0].z];
   let cam, pl = plano();
   if (O.camara) { cam = V.camara(Object.assign({ fov: 50, lejos: general.lejos }, O.camara)); const f = foco || [cam.mira[0], cam.mira[2]]; POST = { tinta, enfoque: O.enfoque || { distancia: Math.hypot(cam.pos[0] - f[0], cam.pos[2] - f[1]), rango: 3, radio: 4 } }; }
@@ -122,6 +122,16 @@ const CAM = (general, foco, o = {}) => { const tq = qp('tinta'), conT = O.tinta 
     cam = V.camara({ pos, mira, fov: pr ? 42 : 46, lejos: general.lejos, arriba: [0, 1, 0] }); POST = { tinta, enfoque: { distancia: Math.hypot(pos[0] - foco[0], pos[2] - foco[1]), rango: pr ? .7 : 1.1, radio: pr ? 13 : 11 } }; }
   if (O.mov) cam = mover(cam, O.mov, foco);
   if (O.enfoque !== undefined) POST.enfoque = O.enfoque || null;   // false = todo enfocado
+  ULT = cam; return cam; };
+/* Transicion de camara entre planos (las referencias casi no cortan: el plano cambia moviendo la camara 3D).
+   O.desde = plano anterior {plano, foco, mov, camara} y O.u = 0..1 avance de la transicion: la camara viaja del final del plano anterior al nuevo. */
+const CAM = (general, foco, o = {}) => {
+  if (!O.desde || O.u == null || O.u >= 1) return CAM1(general, foco, o);
+  const sv = { plano: O.plano, foco: O.foco, mov: O.mov, camara: O.camara }; Object.assign(O, { plano: undefined, foco: undefined, mov: undefined, camara: undefined }, O.desde);
+  const a = CAM1(general, foco, o), pa = POST; Object.assign(O, sv);
+  const b = CAM1(general, foco, o), pb = POST, u0 = Math.max(0, O.u), u = u0 * u0 * (3 - 2 * u0), L = (x, y) => x + (y - x) * u, LV = (p, q) => p.map((v, i) => L(v, q[i]));
+  const cam = V.camara({ pos: LV(a.pos, b.pos), mira: LV(a.mira, b.mira), fov: L(a.fov, b.fov), lejos: b.lejos, arriba: b.arriba });
+  if (pa.enfoque && pb.enfoque) POST = Object.assign({}, pb, { enfoque: { distancia: L(pa.enfoque.distancia, pb.enfoque.distancia), rango: L(pa.enfoque.rango, pb.enfoque.rango), radio: L(pa.enfoque.radio, pb.enfoque.radio) } });
   ULT = cam; return cam; };
 /* Movimiento de camara (la camara nunca esta quieta): {tipo: 'empuje'|'alejar'|'paneo'|'subida'|'bajada'|'orbita', k: 0..1 avance del plano, cant}. */
 const mover = (cam, m, foco) => { const k = m.k == null ? 0 : Math.max(0, Math.min(1, m.k)), e = k * k * (3 - 2 * k), p = cam.pos.slice(), q = cam.mira.slice(), dx = q[0] - p[0], dz = q[2] - p[2], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
@@ -475,7 +485,8 @@ CUR.subtitulo = function (esc_, palabras, tg, o = {}) {
      planos: [ {plano: 'general', mov: 'empuje'}, {plano: 'primer', foco: 'ana', mov: 'orbita', en: 'dinero'} ],   // opcional: sin planos -> automaticos
      giro: true,                                        // el ultimo plano es primer plano del protagonista con empuje (el giro)
      objetos, amb, tinta, enfoque })                    // pasan tal cual a VE.cur.lugar
-   Planos automaticos: un corte cada ~2-4 s (pegado al inicio de una palabra), alternando general / medio / primer y movimiento de camara. */
+   Planos automaticos: un plano nuevo cada ~2,5 s (empieza en una palabra), alternando general / medio / primer y movimiento de camara.
+   Entre planos NO hay corte: la camara viaja ~1 s (transicion) del plano anterior al nuevo, como en las referencias. corte: true en un plano = corte seco. */
 const FICHAS = () => ({ HERO, COMP, POLI, JEFE });
 const tPal = (ctx, a) => { if (a.t != null) return a.t; if (!a.en) return 0; const w = ctx.buscar ? ctx.buscar(a.en, a.n || 0) : ctx.palabra(a.en); return w ? w.ini : null; };
 const PATRON = [{ plano: 'general', mov: 'empuje' }, { plano: 'medio', mov: 'paneo' }, { plano: 'primer', mov: 'empuje' }, { plano: 'medio', mov: 'orbita' }, { plano: 'general', mov: 'alejar' }, { plano: 'primer', mov: 'orbita' }, { plano: 'medio', mov: 'subida' }];
@@ -485,7 +496,7 @@ CUR.planos = function (ctx, d = {}) {   // lista de planos de la escena: [{ini, 
   if (d.planos && d.planos.length) {
     L = d.planos.map((q, i) => Object.assign({}, q, { ini: i === 0 ? 0 : (tPal(ctx, q) != null ? tPal(ctx, q) : i * dur / d.planos.length) }));
   } else {
-    const n = Math.max(1, Math.round(dur / (d.cada || 3))), s = (ctx.i || 0) * 3;
+    const n = Math.max(1, Math.round(dur / (d.cada || 2.5))), s = (ctx.i || 0) * 3;
     L = []; for (let i = 0; i < n; i++) { let ini = i * dur / n;
       if (i > 0 && pal.length) { const w = pal.reduce((b, x) => Math.abs(x.ini - ini) < Math.abs(b.ini - ini) ? x : b); if (Math.abs(w.ini - ini) < .7) ini = w.ini; }
       const P = PATRON[(s + i) % PATRON.length]; L.push(Object.assign({ ini }, P, { foco: P.plano === 'general' ? null : (d.habla || nom[(i + (ctx.i || 0)) % Math.max(1, nom.length)] || null) })); }
@@ -510,8 +521,10 @@ CUR.escena = function (esc_, t, ctx, d = {}) {
     if (d.habla === k) o.habla = ctx.voz(ctx.tg);
     return { x: P.x, z: P.z, y: p.y, esc: p.esc, o }; });
   const foco = q.foco && pos[q.foco] ? [pos[q.foco].x, pos[q.foco].z] : null, k = Math.max(0, Math.min(1, (t - q.ini) / Math.max(.3, q.fin - q.ini)));
+  const iq = L.indexOf(q), pq = iq > 0 ? L[iq - 1] : null, trn = d.transicion != null ? d.transicion : 1.0, u = pq && !q.corte && pq.lugar === q.lugar && trn > 0 ? (t - q.ini) / trn : 1;
+  const desde = u < 1 ? { plano: pq.plano, foco: pq.foco && pos[pq.foco] ? [pos[pq.foco].x, pos[pq.foco].z] : null, camara: pq.camara, mov: typeof pq.mov === 'string' ? { tipo: pq.mov, k: 1 } : Object.assign({ tipo: 'empuje' }, pq.mov || {}, { k: 1 }) } : null;
   const r = CUR.lugar(esc_, q.lugar, t, { plano: q.plano, mov: typeof q.mov === 'string' ? { tipo: q.mov, k } : Object.assign({ k }, q.mov || { tipo: 'empuje' }), foco, camara: q.camara, personajes: lista.length ? lista : undefined,
-    objetos: d.objetos, amb: d.amb, tinta: d.tinta, enfoque: d.enfoque, tAnim: t });
+    objetos: d.objetos, amb: d.amb, tinta: d.tinta, enfoque: d.enfoque, tAnim: t, desde, u });
   return Object.assign(r, { plano: q, planos: L }); };
 CUR.registrar = (nombre, fn) => { LUG[nombre] = fn; };   // lugar propio de un video: fn(t) con las mismas piezas (usa VE.cur.piezas)
 CUR.piezas = { caja, cil, esf, TX, CAM, render2, gente, glow, rayo, capa2D, acabado, fondoCielo, arriba, bicho, mix, RND, HERO, COMP, POLI, JEFE, opciones: () => O, contexto: () => ({ esc, c, W, H }) };
