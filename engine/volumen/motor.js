@@ -20,7 +20,7 @@
            sinRayos (decorado que no pasa a rayos X: se oculta con rayosx = 1 y no recibe el contorno en la mezcla) }
    Material: { color, tipo: 'mate'|'brillo'|'rayosx'|'plano'|'sombra', alfa, mapa: <canvas>, esp (especular), dureza (exponente),
                desvanecer (0..1: la capa se borra al verse de canto, p. ej. nubes), emision (0..1), repetir: [u, v] (la textura se repite; el lienzo necesita .repetirV = true para repetir en vertical), envolver (luz que rodea, 0..1), borde (intensidad del brillo de borde), fresnel (exponente rayos x),
-               dobleCara, sinNiebla }
+               dobleCara, sinNiebla, tinta: false (sin contorno de tinta: cesped, follaje fino) }
    Ambientes (luz.relativa = la luz va con la camara): 'estudio' (calido, como una sala con una lampara), 'dia', 'atardecer', 'noche', 'espacio', 'plano' (rayos x),
               o un objeto { luz:{dir,color,intensidad}, cielo, suelo, ambiente, borde:{color,intensidad} }. */
 (function (VE) {
@@ -140,7 +140,7 @@ precision highp float; precision highp sampler2DShadow;
 in vec3 vW; in vec3 vN; in vec2 vU; in vec4 vL;
 uniform vec3 uCol, uCam, uLdir, uLcol, uCielo, uSuelo, uBorde, uNiebla;
 uniform float uFade, uAlfa, uLint, uAmb, uEsp, uDureza, uBordeI, uEnv, uEmis, uFres, uTexel, uCorte, uT, uOlas;
-uniform vec3 uRef;
+uniform vec3 uRef; uniform float uSinTinta;
 uniform vec2 uNieblaR, uRep; uniform int uTipo; uniform bool uUsaMapa, uUsaSom;
 uniform int uNP; uniform vec3 uPp[6]; uniform vec3 uPc[6]; uniform float uPr[6];
 uniform sampler2D uMapa; uniform sampler2DShadow uSom;
@@ -157,7 +157,7 @@ float sombra(vec3 N){
 }
 void main(){
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
-  oN = vec4(N * 0.5 + 0.5, 1.0);                      // normales para el pase de tinta (solo se guardan con 'tinta'/'enfoque')
+  oN = vec4(N * 0.5 + 0.5, uSinTinta > 0.5 ? 0.5 : 1.0);                      // normales para el pase de tinta (solo se guardan con 'tinta'/'enfoque')
   vec3 V = normalize(uCam - vW);
   vec3 base = lin(uCol); float a = uAlfa;
   if (uUsaMapa) { vec4 t = texture(uMapa, vU * uRep); if (uCorte > 0.0 && t.a < uCorte) discard; base *= lin(t.rgb); a *= uCorte > 0.0 ? 1.0 : t.a; }
@@ -232,15 +232,17 @@ void main(){
     float g = uTintaP.x * uSS, wc = 1.0 / dc, e = 0.0;
     vec2 dir[4]; dir[0] = vec2(1.0, 0.0); dir[1] = vec2(0.0, 1.0); dir[2] = vec2(0.7071, 0.7071); dir[3] = vec2(0.7071, -0.7071);
     vec3 nc = nc4.xyz * 2.0 - 1.0;
+    bool sinC = nc4.a > 0.25 && nc4.a < 0.75;
     for (int k = 0; k < 4; k++) { vec2 o1 = dir[k] * g * uPx;
       vec4 na = texture(uN, uv + o1), nb = texture(uN, uv - o1);
+      if (sinC || (na.a > 0.25 && na.a < 0.75) || (nb.a > 0.25 && nb.a < 0.75)) continue;     // material sin tinta (cesped, follaje fino)
       float wa = 1.0 / lin(texture(uD, uv + o1).r), wb = 1.0 / lin(texture(uD, uv - o1).r);
       float lap = abs(wa + wb - 2.0 * wc) / wc; e = max(e, smoothstep(uTintaP.y, uTintaP.y * 2.5, lap) * max(na.a, nb.a));
       if (nc4.a > 0.0) { e = max(e, smoothstep(0.3, 0.6, 1.0 - dot(nc, na.xyz * 2.0 - 1.0)) * na.a); e = max(e, smoothstep(0.3, 0.6, 1.0 - dot(nc, nb.xyz * 2.0 - 1.0)) * nb.a); }
       e = max(e, abs(nc4.a - na.a)); e = max(e, abs(nc4.a - nb.a)); }
     float dd = nc4.a > 0.0 ? dc : 1e5; if (nc4.a == 0.0) { for (int k = 0; k < 4; k++) { vec2 o1 = dir[k] * g * uPx; dd = min(dd, lin(texture(uD, uv + o1).r)); dd = min(dd, lin(texture(uD, uv - o1).r)); } }
     e *= 1.0 - smoothstep(uTintaP.z * 0.45, uTintaP.z, dd);          // la tinta se pierde con la distancia (como la niebla)
-    if (uFoco.z > 0.0) e *= 1.0 - clamp(coc(dd) / (uFoco.z * uSS * 0.5), 0.0, 1.0);   // y en lo desenfocado
+    if (uFoco.z > 0.0) e *= 1.0 - smoothstep(2.0 * uSS, 7.0 * uSS, coc(dd));   // y en lo desenfocado
     float f = e * uTinta.a; vec3 k = c.a > 0.01 ? mix(uTinta.rgb, c.rgb / c.a * 0.22, uTintaP.w) : uTinta.rgb;
     c = c * (1.0 - f) + vec4(k, 1.0) * f;
   }
@@ -398,6 +400,7 @@ void main(){
       g.uniform1f(u.uFres, mt.fresnel || d.fresnel || 2); g.uniform1f(u.uFade, mt.desvanecer || 0); const rp = mt.repetir || [1, 1]; g.uniform2f(u.uRep, rp[0], rp[1]);
       const bI = (mt.borde == null ? (d.borde == null ? 1 : d.borde) : mt.borde) * (tp === 'rayosx' ? 1 : A.borde.intensidad);
       g.uniform1f(u.uBordeI, bI); g.uniform3fv(u.uBorde, col3(mt.colorBorde || A.borde.color));
+      g.uniform1f(u.uSinTinta, mt.tinta === false ? 1 : 0);
       if (mt.sinNiebla) g.uniform2f(u.uNieblaR, 0, 0); else g.uniform2f(u.uNieblaR, nie ? nie.cerca : 0, nie ? nie.lejos : 0);
       g.activeTexture(g.TEXTURE0); if (mt.mapa) { g.bindTexture(g.TEXTURE_2D, textura(R, mt.mapa)); g.uniform1i(u.uUsaMapa, 1); } else { g.bindTexture(g.TEXTURE_2D, null); g.uniform1i(u.uUsaMapa, 0); }
       g.bindVertexArray(m.__vao); g.drawElements(g.TRIANGLES, m.__n, m.__tipo, 0);
