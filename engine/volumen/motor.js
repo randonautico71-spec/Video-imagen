@@ -20,7 +20,7 @@
            sinRayos (decorado que no pasa a rayos X: se oculta con rayosx = 1 y no recibe el contorno en la mezcla) }
    Material: { color, tipo: 'mate'|'brillo'|'rayosx'|'plano'|'sombra', alfa, mapa: <canvas>, esp (especular), dureza (exponente),
                desvanecer (0..1: la capa se borra al verse de canto, p. ej. nubes), emision (0..1), repetir: [u, v] (la textura se repite; el lienzo necesita .repetirV = true para repetir en vertical), envolver (luz que rodea, 0..1), borde (intensidad del brillo de borde), fresnel (exponente rayos x),
-               dobleCara, sinNiebla, tinta: false (sin contorno de tinta: cesped, follaje fino) }
+               dobleCara, sinNiebla, reflejoEnv (0..1: pintura que refleja cielo y horizonte), tinta: false (sin contorno de tinta: cesped, follaje fino) }
    Ambientes (luz.relativa = la luz va con la camara): 'estudio' (calido, como una sala con una lampara), 'dia', 'atardecer', 'noche', 'espacio', 'plano' (rayos x),
               o un objeto { luz:{dir,color,intensidad}, cielo, suelo, ambiente, borde:{color,intensidad} }. */
 (function (VE) {
@@ -140,7 +140,7 @@ precision highp float; precision highp sampler2DShadow;
 in vec3 vW; in vec3 vN; in vec2 vU; in vec4 vL;
 uniform vec3 uCol, uCam, uLdir, uLcol, uCielo, uSuelo, uBorde, uNiebla;
 uniform float uFade, uAlfa, uLint, uAmb, uEsp, uDureza, uBordeI, uEnv, uEmis, uFres, uTexel, uCorte, uT, uOlas;
-uniform vec3 uRef; uniform float uSinTinta;
+uniform vec3 uRef; uniform float uSinTinta, uEnvRef;
 uniform vec2 uNieblaR, uRep; uniform int uTipo; uniform bool uUsaMapa, uUsaSom;
 uniform int uNP; uniform vec3 uPp[6]; uniform vec3 uPc[6]; uniform float uPr[6];
 uniform sampler2D uMapa; uniform sampler2DShadow uSom;
@@ -194,6 +194,13 @@ void main(){
   float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * uBordeI;
   vec3 L = lin(uLcol) * uLint;
   vec3 c = base * (hemi + L * d * s) + L * sp * s + lin(uBorde) * rim * (0.35 + 0.65 * s) + base * uEmis;
+  if (uEnvRef > 0.0) {                                // pintura brillante: refleja cielo y suelo con la linea del horizonte (aspecto de coche)
+    vec3 Rf = reflect(-V, N); float hz = Rf.y;
+    vec3 env = mix(lin(uSuelo) * 0.35, lin(uCielo) * 1.25, smoothstep(-0.02, 0.02, hz)) + vec3(1.0) * 0.9 * (1.0 - smoothstep(0.0, 0.07, abs(hz - 0.03))) * step(0.0, hz);
+    env = mix(env, lin(uCielo) * 0.8, smoothstep(0.25, 0.9, hz));
+    float fr = 0.06 + 0.94 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
+    c = mix(c, env * (0.4 + 0.6 * s), clamp(fr * uEnvRef + uEnvRef * 0.12, 0.0, 1.0));
+  }
   for (int i = 0; i < 6; i++) { if (i >= uNP) break;                     // luces de punto (lámparas, pantallas, ventanas)
     vec3 Lp = uPp[i] - vW; float dd = length(Lp); Lp /= dd; float at = 1.0 / (1.0 + dd * dd / (uPr[i] * uPr[i])) * smoothstep(uPr[i] * 4.0, uPr[i] * 1.5, dd);
     float dp = max(0.0, (dot(N, Lp) + uEnv) / (1.0 + uEnv)); vec3 Hp = normalize(Lp + V); float spp = pow(max(dot(N, Hp), 0.0), uDureza) * uEsp * step(0.0, dot(N, Lp));
@@ -400,7 +407,7 @@ void main(){
       g.uniform1f(u.uFres, mt.fresnel || d.fresnel || 2); g.uniform1f(u.uFade, mt.desvanecer || 0); const rp = mt.repetir || [1, 1]; g.uniform2f(u.uRep, rp[0], rp[1]);
       const bI = (mt.borde == null ? (d.borde == null ? 1 : d.borde) : mt.borde) * (tp === 'rayosx' ? 1 : A.borde.intensidad);
       g.uniform1f(u.uBordeI, bI); g.uniform3fv(u.uBorde, col3(mt.colorBorde || A.borde.color));
-      g.uniform1f(u.uSinTinta, mt.tinta === false ? 1 : 0);
+      g.uniform1f(u.uSinTinta, mt.tinta === false ? 1 : 0); g.uniform1f(u.uEnvRef, mt.reflejoEnv || 0);
       if (mt.sinNiebla) g.uniform2f(u.uNieblaR, 0, 0); else g.uniform2f(u.uNieblaR, nie ? nie.cerca : 0, nie ? nie.lejos : 0);
       g.activeTexture(g.TEXTURE0); if (mt.mapa) { g.bindTexture(g.TEXTURE_2D, textura(R, mt.mapa)); g.uniform1i(u.uUsaMapa, 1); } else { g.bindTexture(g.TEXTURE_2D, null); g.uniform1i(u.uUsaMapa, 0); }
       g.bindVertexArray(m.__vao); g.drawElements(g.TRIANGLES, m.__n, m.__tipo, 0);
