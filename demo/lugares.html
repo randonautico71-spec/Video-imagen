@@ -10,7 +10,7 @@
 <script src="../engine/volumen/modelos.js"></script><script src="../engine/volumen/persona.js"></script><script src="../engine/volumen/organico.js"></script><script src="../engine/volumen/marinos.js"></script><script src="../engine/volumen/fondos.js"></script>
 <script src="../engine/volumen/escenarios.js"></script><script src="../engine/volumen/historia.js"></script><script src="../engine/volumen/animales.js"></script><script src="../engine/volumen/felinos.js"></script><script src="../engine/volumen/fauna.js"></script>
 <script>
-/* LUGARES v2 (revision de diseno): 6 escenarios 3D con mucho detalle, luz sobre los personajes, reflejos, bloom, vineta y grano. ?lugar=oficina|neon|maquinas|oeste|saloon|premios&t=s */
+/* LUGARES v3: escenarios 3D con contorno de tinta y desenfoque por profundidad; los personajes van DENTRO del 3D (oclusion correcta) y animados desde t. ?lugar=oficina|neon|maquinas|oeste|saloon|premios&t=s */
 const Q = new URLSearchParams(location.search), V = VE.vol, B = VE.bicho;
 const esc = VE.crearEscenario({ formato: 'vertical', estilo: 'DARK', ss: parseFloat(Q.get('ss') || '1') }), W = esc.W, H = esc.H, c = esc.ctx;
 const hexv = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), rgb = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
@@ -72,20 +72,32 @@ const farola = (x, z, h = 4.4, col = '#ffe9a0') => N({ pos: [x, 0, z], hijos: [c
 const coche = (x, z, ry, col) => N({ pos: [x, 0, z], rot: [0, ry, 0], hijos: [caja(1.8, .7, 4.2, [0, .6, 0], { color: col, esp: .8, dureza: 70 }, { bisel: .25, seg: 3 }), caja(1.55, .6, 2.2, [0, 1.2, -.1], { color: '#20283a', esp: .9, dureza: 90 }, { bisel: .2, seg: 3 }), ...[[-.85, 1.4], [.85, 1.4], [-.85, -1.4], [.85, -1.4]].map(([a, b]) => cil(.36, .25, [a, .36, b], { color: '#121216' }, .36, { rot: [0, 0, PI / 2] })), caja(.4, .14, .06, [-.6, .65, 2.1], { color: '#fff4c0', emision: 1.4 }), caja(.4, .14, .06, [.6, .65, 2.1], { color: '#fff4c0', emision: 1.4 }), caja(.4, .12, .06, [-.6, .65, -2.1], { color: '#ff3030', emision: 1.2 }), caja(.4, .12, .06, [.6, .65, -2.1], { color: '#ff3030', emision: 1.2 })] });
 
 // ------------------------------------------------------------------ imagen 2D: luz, personajes, acabado
-const glow = (q, r, col, a) => { if (!q.delante) return; c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r); g.addColorStop(0, col.replace('A', a)); g.addColorStop(.4, col.replace('A', a * .35)); g.addColorStop(1, col.replace('A', 0)); c.fillStyle = g; c.fillRect(q.x - r, q.y - r, r * 2, r * 2); c.restore(); };
-const rayo = (q0, q1, w0, w1, col, a) => { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createLinearGradient(q0.x, q0.y, q1.x, q1.y); g.addColorStop(0, col.replace('A', a)); g.addColorStop(1, col.replace('A', 0)); c.fillStyle = g; c.beginPath(); c.moveTo(q0.x - w0, q0.y); c.lineTo(q0.x + w0, q0.y); c.lineTo(q1.x + w1, q1.y); c.lineTo(q1.x - w1, q1.y); c.fill(); c.restore(); };
+const glow = (q, r, col, a) => capa2D(() => { if (!q.delante) return; c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r); g.addColorStop(0, col.replace('A', a)); g.addColorStop(.4, col.replace('A', a * .35)); g.addColorStop(1, col.replace('A', 0)); c.fillStyle = g; c.fillRect(q.x - r, q.y - r, r * 2, r * 2); c.restore(); });
+const rayo = (q0, q1, w0, w1, col, a) => capa2D(() => { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createLinearGradient(q0.x, q0.y, q1.x, q1.y); g.addColorStop(0, col.replace('A', a)); g.addColorStop(1, col.replace('A', 0)); c.fillStyle = g; c.beginPath(); c.moveTo(q0.x - w0, q0.y); c.lineTo(q0.x + w0, q0.y); c.lineTo(q1.x + w1, q1.y); c.lineTo(q1.x - w1, q1.y); c.fill(); c.restore(); });
 const pie = (cam, x, y, z) => { const q = V.proyectar(esc, cam, [x, y, z]); q.k = V.escalaPantalla(esc, cam, [x, y, z], 1); return q; };
-let OC = null;
-const gente = (cam, lista, luz) => { luz = luz || {}; if (luz.bloom != null) acabado({ fase: 'bloom', bloom: luz.bloom }); const L = lista.map(p => Object.assign({ q: pie(cam, p.x, p.y || 0, p.z) }, p)).sort((a, b) => b.q.z - a.q.z);
-  for (const p of L) if (p.q.delante) { const s = p.q.k * .66 * (p.esc || 1), ww = Math.ceil(s * 2.6), hh = Math.ceil(s * 2.6); if (!OC) OC = document.createElement('canvas'); OC.width = Math.max(ww, 8); OC.height = Math.max(hh, 8); const o = OC.getContext('2d'); o.clearRect(0, 0, OC.width, OC.height);
-    B.dibujar(o, ww / 2, hh - s * .15, s, p.o);
-    o.globalCompositeOperation = 'source-atop'; const lc = p.luz || luz; // tinte de la luz del lugar + luz lateral + oscurecer abajo
-    o.globalAlpha = .6; if (lc.tinte) { o.fillStyle = lc.tinte; o.fillRect(0, 0, ww, hh); }
-    if (lc.lado) { const gl = o.createLinearGradient(ww / 2 - s * .5 * lc.lado[0], 0, ww / 2 + s * .5 * lc.lado[0], 0); gl.addColorStop(0, lc.lado[1]); gl.addColorStop(.6, 'rgba(0,0,0,0)'); o.fillStyle = gl; o.fillRect(0, 0, ww, hh); }
-    const gb = o.createLinearGradient(0, hh - s * 1.1, 0, hh); gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(1, lc.suelo || 'rgba(0,0,0,.25)'); o.fillStyle = gb; o.fillRect(0, 0, ww, hh); o.globalAlpha = 1;
-    if (luz.reflejo) { c.save(); c.translate(p.q.x, p.q.y + s * .1); c.scale(1, -.55); c.globalAlpha = luz.reflejo; c.drawImage(OC, -ww / 2, -(hh - s * .15)); c.restore(); }
-    if (p.sombra) { c.save(); c.globalAlpha = .38; c.fillStyle = '#000'; c.beginPath(); c.moveTo(p.q.x - s * .2, p.q.y); c.lineTo(p.q.x + s * .2, p.q.y); c.lineTo(p.q.x + p.sombra * s, p.q.y + s * .12); c.lineTo(p.q.x + p.sombra * s - s * .3, p.q.y + s * .12); c.fill(); c.restore(); }
-    c.drawImage(OC, p.q.x - ww / 2, p.q.y - (hh - s * .15)); } };
+/* PERSONAJES DENTRO DEL 3D: cada personaje se pinta en su lienzo y entra en la escena como un recorte vertical que mira a la camara,
+   con profundidad: lo que esta delante lo tapa, lo de detras queda detras, y la tinta y el desenfoque le afectan como al decorado. */
+const POOL = [], QUAD = V.malla.parametrica(1, 1, (u, v) => [u - .5, 1 - v, 0], { clave: 'quadPersonaje' });
+let PEND = null, COLA = [];
+const capa2D = (fn) => { if (PEND) COLA.push(fn); else fn(); };          // grafismos 2D (halos, polvo) que van ENCIMA del render
+const ALTO = .66;                                                          // la escala s del personaje equivale a 0,66 m (alto total ~1,4 m)
+const gente = (cam, lista, luz) => { luz = luz || {}; const T = Q.get('t') ? +Q.get('t') : 1, hijos = [], ss = esc.ss || 1;
+  lista.forEach((p, i) => { const y0 = p.y || 0, e = p.esc || 1, q = pie(cam, p.x, y0, p.z); if (!q.delante) return;
+    const sPx = Math.min(900, Math.max(24, q.k * ALTO * e * ss * 1.15)), ww = Math.ceil(sPx * 2.6), hh = Math.ceil(sPx * 2.6);   // resolucion segun su tamano en pantalla
+    const cv = POOL[i] || (POOL[i] = document.createElement('canvas')); if (cv.width !== ww || cv.height !== hh) { cv.width = ww; cv.height = hh; }
+    const o = cv.getContext('2d'); o.clearRect(0, 0, ww, hh);
+    B.dibujar(o, ww / 2, hh - sPx * .15, sPx, Object.assign({ t: T + i * .37 }, p.o));
+    o.globalCompositeOperation = 'source-atop'; const lc = p.luz || luz; o.globalAlpha = .6; if (lc.tinte) { o.fillStyle = lc.tinte; o.fillRect(0, 0, ww, hh); }
+    if (lc.lado) { const gl = o.createLinearGradient(ww / 2 - sPx * .5 * lc.lado[0], 0, ww / 2 + sPx * .5 * lc.lado[0], 0); gl.addColorStop(0, lc.lado[1]); gl.addColorStop(.6, 'rgba(0,0,0,0)'); o.fillStyle = gl; o.fillRect(0, 0, ww, hh); }
+    const gb = o.createLinearGradient(0, hh - sPx * 1.1, 0, hh); gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(1, lc.suelo || 'rgba(0,0,0,.25)'); o.fillStyle = gb; o.fillRect(0, 0, ww, hh); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over';
+    cv.version = (cv.version || 0) + 1;
+    const lado = 2.6 * ALTO * e, ry = Math.atan2(cam.pos[0] - p.x, cam.pos[2] - p.z);
+    hijos.push(N({ malla: QUAD, pos: [p.x, y0 - .15 * ALTO * e, p.z], rot: [0, ry, 0], esc: [lado, lado, 1], mat: { tipo: 'plano', mapa: cv, corte: .45, dobleCara: true, color: '#ffffff' } }));
+    hijos.push(esf(1, [p.x, y0 + .012, p.z], { tipo: 'plano', color: '#000000', alfa: .32 }, [.3 * e, .004, .17 * e]));          // sombra de contacto en el suelo
+    if (p.sombra) { const ld = (PEND && PEND.amb.ambiente && PEND.amb.ambiente.luz.dir) || [0, 1, 0], a = Math.atan2(-ld[0], -ld[2]), L = 1.1 * e;
+      hijos.push(caja(.34 * e, .004, L, [p.x + Math.sin(a) * L / 2, y0 + .01, p.z + Math.cos(a) * L / 2], { tipo: 'plano', color: '#000000', alfa: .26 }, { rot: [0, a, 0], bisel: 0 })); } });
+  if (PEND) { V.render(esc, N({ hijos: PEND.mundo.concat(hijos) }), cam, PEND.amb); PEND = null; const q = COLA; COLA = []; q.forEach(f => f()); }
+  if (luz.bloom != null) acabado({ fase: 'bloom', bloom: luz.bloom * .75 }); };
 const fondoCielo = (a, b, d) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(.6, b); g.addColorStop(1, d || b); c.fillStyle = g; c.fillRect(0, 0, W, H); };
 const arriba = (ang) => [Math.sin(ang), Math.cos(ang), 0];
 let GR = null, BL = null;
@@ -100,7 +112,8 @@ function acabado(o = {}) { // bloom barato (reduccion + ampliacion), vineta, gra
   c.globalCompositeOperation = 'overlay'; c.globalAlpha = .09; c.fillStyle = c.createPattern(GR, 'repeat'); c.fillRect(0, 0, w, h); c.restore(); }
 const HERO = { cuerpo: '#f08a1c', pelo: '#6b3b1e', acc: 'camara', pant: '#3a3550' }, COMP = { cuerpo: '#3b4a96', pelo: '#241a22', gafas: 1, pant: '#2a2a40' }, POLI = { cuerpo: '#223a6a', sombrero: 'gorra', pant: '#1a2038', acc: 'corbata' }, JEFE = { cuerpo: '#1d2a4a', pelo: '#9a9aa4', acc: 'corbata', pant: '#1a2038' };
 const bicho = (o, ex) => Object.assign({}, o, ex);
-const render2 = (mundo, fg, cam, amb) => { V.render(esc, N({ hijos: mundo }), cam, amb); return () => { if (fg && fg.length) V.render(esc, N({ hijos: fg }), cam, Object.assign({}, amb, { sombras: false })); }; };
+const POST = Q.get('post') === '0' ? {} : { tinta: { fuerza: .9 }, enfoque: Q.get('foco') ? { distancia: +Q.get('foco'), rango: 2.5, radio: 10 } : null };
+const render2 = (mundo, fg, cam, amb) => { PEND = { mundo: mundo.concat(fg || []), amb: Object.assign({}, POST, amb) }; COLA = []; return () => {}; };   // el render se hace en gente(), con los personajes dentro
 
 // ------------------------------------------------------------------ escenarios
 const LUG = {
@@ -110,7 +123,7 @@ const LUG = {
     h.push(caja(.1, 3.3, 18, [-3.5, 1.6, -6], { color: '#fff', mapa: ladrillos('verde', '#78c79a'), repetir: [6, 1.6], emision: .1 }), caja(.1, 3.3, 18, [3.5, 1.6, -6], { color: '#fff', mapa: ladrillos('verde2', '#7cc4a0'), repetir: [6, 1.6], emision: .1 }), caja(7, 3.3, .1, [0, 1.6, -14.5], { color: '#fff', mapa: ladrillos('verde', '#78c79a'), repetir: [3, 1.6], emision: .1 }));
     for (const sg of [-1, 1]) h.push(caja(.06, .14, 18, [sg * 3.45, .07, -6], { color: '#e8e4da' }), caja(.08, .06, 18, [sg * 3.45, 3.2, -6], { color: '#e8e4da' }));
     h.push(caja(1.2, 2.2, .1, [0, 1.1, -14.4], { color: '#a9c3da', esp: .4 }), caja(1.35, .1, .12, [0, 2.25, -14.4], { color: '#e8e4da' }), caja(.5, .7, .04, [0, 1.55, -14.33], { color: '#d8ecf8', emision: .6 }), caja(1.4, .55, .06, [0, 2.65, -14.36], { color: '#fff', mapa: rotulo('carrera', 'CAREER ROOM', '#f4efe0', '#2a3a6a', 'DEVELOPMENT'), emision: .45 }), cil(.04, .08, [.5, 1.05, -14.3], { color: '#d0b060' }));
-    for (let i = 0; i < 5; i++) h.push(caja(1, .07, 3.4, [0, 3.2, -1.5 - i * 3.4], { color: '#fff', emision: 1.2 }), caja(.1, .5, .1, [0, 3.35, -1.5 - i * 3.4], { color: '#888' }));
+    for (let i = 0; i < 5; i++) h.push(caja(1, .07, 3.4, [0, 3.2, -1.5 - i * 3.4], { color: '#fff', emision: 1.2 }), caja(1.12, .04, 3.52, [0, 3.225, -1.5 - i * 3.4], { color: '#d8dce2' }));
     for (const [x, z, ry] of [[-2.2, -3, .1], [2.2, -4, -.15], [-2.2, -7.5, 0], [2.2, -8, .1], [-2.2, -11, -.1], [2.2, -11.5, 0]]) { h.push(mesa(x, z, 1.7, 0), silla(x + .1, z + .85, ry)); h.push(caja(.02, 1.0, 1.0, [x + (x < 0 ? 1.0 : -1.0), .95, z], { color: '#9aa8b8' })); }
     for (const [x, z] of [[-2.8, -1.8], [2.9, -6], [-2.9, -9.5]]) h.push(planta(x, z, 1.1));
     h.push(N({ pos: [3.3, 0, -2.2], hijos: [caja(.4, .9, .4, [0, .45, 0], { color: '#e8f0f8', esp: .6 }), cil(.17, .35, [0, 1.1, 0], { color: '#9ad0f0', esp: .9, alfa: .8 })] }));
@@ -136,7 +149,7 @@ const LUG = {
     fg.push(farola(-1.6, 2));
     const cam = V.camara({ pos: [.3 + Math.sin(t * .4) * .25, 1.25, 2.6], mira: [-.2, 1.55, -10], fov: 62, arriba: arriba(.05), lejos: 160 });
     const fin = render2(h, fg, cam, { ambiente: { luz: { dir: [.4, .7, .4], color: '#8fa8ff', intensidad: .75 }, cielo: '#2a3170', suelo: '#150f30', ambiente: .58, borde: { color: '#ff6ad0', intensidad: .4 } }, sombras: false, niebla: { color: '#2e2a72', cerca: 8, lejos: 58 } });
-    c.save(); c.globalCompositeOperation = 'lighter'; for (const [x, col] of [[-2.45, '255,60,170'], [2.5, '40,200,240'], [-2.5, '255,160,40']]) { const q = pie(cam, x, 0, x < 0 && col.startsWith('255,160') ? -14 : (x < 0 ? -6 : -9)); const rg = c.createLinearGradient(0, q.y, 0, H); rg.addColorStop(0, `rgba(${col},.5)`); rg.addColorStop(1, `rgba(${col},0)`); c.fillStyle = rg; c.beginPath(); c.moveTo(q.x - 20, q.y); c.lineTo(q.x + 40, q.y); c.lineTo(q.x + (x < 0 ? -80 : 160), H); c.lineTo(q.x - (x < 0 ? 100 : -20) - 200, H); c.fill(); } c.restore();
+    capa2D(() => { c.save(); c.globalCompositeOperation = 'lighter'; for (const [x, col] of [[-2.45, '255,60,170'], [2.5, '40,200,240'], [-2.5, '255,160,40']]) { const q = pie(cam, x, 0, x < 0 && col.startsWith('255,160') ? -14 : (x < 0 ? -6 : -9)); const rg = c.createLinearGradient(0, q.y, 0, H); rg.addColorStop(0, `rgba(${col},.5)`); rg.addColorStop(1, `rgba(${col},0)`); c.fillStyle = rg; c.beginPath(); c.moveTo(q.x - 20, q.y); c.lineTo(q.x + 40, q.y); c.lineTo(q.x + (x < 0 ? -80 : 160), H); c.lineTo(q.x - (x < 0 ? 100 : -20) - 200, H); c.fill(); } c.restore(); });
     for (const [x, y, z, col, r] of [[-2.45, 4.3, -6, 'rgba(255,60,170,A)', 600], [2.5, 3.6, -9, 'rgba(40,200,240,A)', 420], [-2.5, 5, -14, 'rgba(255,160,40,A)', 360], [2.6, 4.4, -3, 'rgba(255,220,140,A)', 240], [-2.3, 4.2, -6, 'rgba(255,220,140,A)', 150], [2.6, 4.4, -9, 'rgba(255,220,140,A)', 170], [1.6, .65, -13, 'rgba(255,244,192,A)', 120], [2.2, 1.6, -5.5, 'rgba(255,230,180,A)', 220]]) glow(V.proyectar(esc, cam, [x, y, z]), r, col, .6);
     gente(cam, [{ x: -1.1, z: -2.6, o: bicho(HERO, { exp: 'aburrido', camina: 1, ph: .1 }) }, { x: .5, z: -3.8, o: bicho(COMP, { exp: 'sorpresa' }) }, { x: 1.6, z: -10.5, o: bicho({ cuerpo: '#7b4fb0', pelo: '#2a1820', pant: '#2a2a40' }, { exp: 'pícaro', camina: 1, ph: .6 }) }, { x: -1, z: -15, o: bicho(POLI, { exp: 'sospecha' }) }], { tinte: 'rgba(110,60,200,.18)', lado: [-1, 'rgba(255,70,180,.35)'], suelo: 'rgba(40,10,70,.4)', reflejo: .14, bloom: .45 });
     fin(); acabado({ fase: 'final', vineta: .5, tinte: 'rgba(120,70,220,.4)' }); },
@@ -170,7 +183,7 @@ const LUG = {
     fg.push(barril(-2.2, 1.4));
     const cam = V.camara({ pos: [0, 1.05, 5.6], mira: [0, 1.4, -12], fov: 58, arriba: arriba(-.04), lejos: 170 });
     const fin = render2(h, fg, cam, { ambiente: { luz: { dir: [.15, .35, .9], color: '#ffb070', intensidad: 1.6 }, cielo: '#ffc88a', suelo: '#d9a866', ambiente: .52, borde: { color: '#ffd08a', intensidad: .45 } }, sombras: { centro: [0, 0, -6], radio: 15 }, niebla: { color: '#ffd9a0', cerca: 22, lejos: 110 } });
-    glow(V.proyectar(esc, cam, [.5, 2.4, -90]), 800, 'rgba(255,200,120,A)', .5); const r0 = RND(3); c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 90; i++) { const x = r0() * W, y = H * (.35 + r0() * .5), rr = 1 + r0() * 3; c.fillStyle = `rgba(255,220,160,${.1 + r0() * .25})`; c.beginPath(); c.arc((x + t * 18 * (1 + r0())) % W, y, rr, 0, 7); c.fill(); } c.restore();
+    glow(V.proyectar(esc, cam, [.5, 2.4, -90]), 800, 'rgba(255,200,120,A)', .5); capa2D(() => { const r0 = RND(3); c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 90; i++) { const x = r0() * W, y = H * (.35 + r0() * .5), rr = 1 + r0() * 3; c.fillStyle = `rgba(255,220,160,${.1 + r0() * .25})`; c.beginPath(); c.arc((x + t * 18 * (1 + r0())) % W, y, rr, 0, 7); c.fill(); } c.restore(); });
     gente(cam, [{ x: -.9, z: -.6, sombra: -3.4, o: bicho({ cuerpo: '#c4342a', sombra: '#8a1a1a', pelo: '#2a2018', pant: '#3a2a20' }, { exp: 'sospecha', brazoD: [.3, .45], brazoI: [-.25, .5] }) }, { x: 1.1, z: -5.5, sombra: -3.4, o: bicho({ cuerpo: '#4a8a8a', pelo: '#3a2a1a', pant: '#4a3a2a' }, { exp: 'aburrido' }) }, { x: -.4, z: -13, sombra: -3, o: bicho(COMP, { exp: 'preocupado' }) }], { tinte: 'rgba(255,170,90,.18)', lado: [-1, 'rgba(255,210,140,.4)'], suelo: 'rgba(120,60,20,.3)', bloom: .3 });
     fin(); acabado({ fase: 'final', vineta: .45, tinte: 'rgba(255,170,90,.4)' }); },
   saloon(t) {
@@ -191,7 +204,7 @@ const LUG = {
     const fin = render2(h, fg, cam, { ambiente: { luz: { dir: [.1, .8, .5], color: '#ffd9a0', intensidad: .8 }, cielo: '#6a3a28', suelo: '#3a2014', ambiente: .6, borde: { color: '#ffb070', intensidad: .35 } }, sombras: { centro: [0, 0, -5], radio: 9 }, niebla: { color: '#2a1410', cerca: 9, lejos: 24 } });
     for (const [x, z] of [[-2.4, -4.5], [2.6, -6.5], [-1, -9], [0, -2.5], [3, -10], [-4, -11]]) glow(V.proyectar(esc, cam, [x, 2.15, z]), 420, 'rgba(255,185,95,A)', .4);
     glow(V.proyectar(esc, cam, [4.9, 2, -8]), 400, 'rgba(120,150,255,A)', .35); rayo(V.proyectar(esc, cam, [4.8, 2.5, -8]), V.proyectar(esc, cam, [1.5, 0, -5]), 120, 320, 'rgba(150,180,255,A)', .16);
-    const r0 = RND(5); c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(255,220,170,${.1 + r0() * .3})`; c.beginPath(); c.arc(r0() * W, H * (.25 + r0() * .5) + Math.sin(t + i) * 5, 1 + r0() * 2.5, 0, 7); c.fill(); } c.restore();
+    capa2D(() => { const r0 = RND(5); c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(255,220,170,${.1 + r0() * .3})`; c.beginPath(); c.arc(r0() * W, H * (.25 + r0() * .5) + Math.sin(t + i) * 5, 1 + r0() * 2.5, 0, 7); c.fill(); } c.restore(); });
     gente(cam, [{ x: -.6, z: -2.6, o: bicho(HERO, { exp: 'pícaro', brazoD: [.5, .1] }) }, { x: -2.4, z: -5.7, o: bicho({ cuerpo: '#c4342a', pelo: '#2a2018', sombrero: '' }, { exp: 'sorpresa' }) }, { x: 2.6, z: -7.7, o: bicho({ cuerpo: '#7b4fb0', pelo: '#c9b27a', pant: '#2a2a40' }, { exp: 'carcajada' }) }, { x: 1.2, z: -10.3, o: bicho(POLI, { exp: 'sospecha' }) }], { tinte: 'rgba(255,170,90,.2)', lado: [1, 'rgba(255,210,130,.35)'], suelo: 'rgba(40,15,5,.4)', reflejo: .1, bloom: .28 });
     fin(); acabado({ fase: 'final', vineta: .6, tinte: 'rgba(255,160,80,.45)' }); },
   premios(t) {
@@ -213,6 +226,6 @@ const LUG = {
     fin(); acabado({ fase: 'final', vineta: .35, tinte: 'rgba(255,225,170,.3)' }); }
 };
 const lug = Q.get('lugar') || 'oficina';
-window.renderAt = (t) => { esc.abrir(); LUG[lug](t); };
+window.renderAt = (t) => { esc.abrir(); LUG[lug](t); if (PEND) gente(null, []); };
 window.ready = Promise.all([document.fonts.load('700 50px Fredoka')]).catch(() => {});
 </script>
