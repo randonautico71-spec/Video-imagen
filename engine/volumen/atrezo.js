@@ -339,16 +339,21 @@
     return N({ pos: o.pos, rot: o.rot, malla: MA.extrusion(pts, o.fondo || 8, 'meseta|' + w + '|' + hh + '|' + (o.semilla || 1)), mat: { color: o.color || '#d07a4a', envolver: .3, esp: 0 } }); };
 
   // ---------------------------------------------------------------- CASTILLO: vidriera, estandarte, antorcha, brasero, cordon
-  T.vidriera = () => TX('vidriera', 256, 512, (g, w, h) => { const r = RNG(23), cs = ['#d83030', '#2a5ad8', '#f0c020', '#2a9a4a', '#a03ad0', '#f07a20'];
-    g.fillStyle = '#1a1420'; g.fillRect(0, 0, w, h); const cell = 32;
-    for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell) { g.fillStyle = cs[Math.floor(r() * cs.length)]; g.beginPath(); g.moveTo(x + 3, y + 3); g.lineTo(x + cell - 3, y + 3 + (r() - .5) * 6); g.lineTo(x + cell - 3, y + cell - 3); g.lineTo(x + 3 + (r() - .5) * 6, y + cell - 3); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x + 5, y + 5, 8, 5); }
-    g.fillStyle = '#f0d040'; g.beginPath(); g.arc(w / 2, 90, 46, 0, 7); g.fill(); g.strokeStyle = '#1a1420'; g.lineWidth = 6; g.stroke(); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * 46, 90 + Math.sin(a) * 46); g.lineTo(w / 2 + Math.cos(a) * 80, 90 + Math.sin(a) * 80); g.stroke(); }
-    g.strokeStyle = '#1a1420'; g.lineWidth = 7; g.beginPath(); g.moveTo(w / 2, 150); g.lineTo(w / 2, h); g.moveTo(0, 300); g.lineTo(w, 300); g.stroke(); });
+  T.vidriera = () => TX('vidriera2', 256, 512, (g, w, h) => { const r = RNG(23), cs = ['#c82a2a', '#2a52c8', '#e8b820', '#2a8a4a', '#8a3ac0', '#e86a20', '#3aa0d0'], cx = w / 2, cy = 120, lead = '#16121c';   // vidriera: rombos grandes con plomo grueso, roseton con sol arriba
+    g.fillStyle = lead; g.fillRect(0, 0, w, h); const s = 46;
+    for (let j = -1; j < h / s * 2 + 2; j++) for (let i = -1; i < w / s + 2; i++) { const x = i * s + (j % 2) * s / 2, y = j * s / 2; if (Math.hypot(x - cx, y - cy) < 100) continue;
+      const k = Math.floor(r() * cs.length), gr = g.createLinearGradient(x - s / 2, y - s / 2, x + s / 2, y + s / 2); gr.addColorStop(0, mix(cs[k], '#ffffff', .35)); gr.addColorStop(1, mix(cs[k], '#000000', .15)); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(x, y - s / 2 + 4); g.lineTo(x + s / 2 - 4, y); g.lineTo(x, y + s / 2 - 4); g.lineTo(x - s / 2 + 4, y); g.closePath(); g.fill(); }
+    g.fillStyle = '#2a52c8'; g.beginPath(); g.arc(cx, cy, 96, 0, 7); g.fill();
+    for (let i = 0; i < 16; i++) { const a0 = i / 16 * PI * 2, a1 = (i + 1) / 16 * PI * 2; g.fillStyle = i % 2 ? '#e8b820' : '#e86a20'; g.beginPath(); g.moveTo(cx + Math.cos(a0) * 50, cy + Math.sin(a0) * 50); g.arc(cx, cy, 92, a0, a1); g.lineTo(cx + Math.cos(a1) * 50, cy + Math.sin(a1) * 50); g.closePath(); g.fill(); }
+    g.strokeStyle = lead; g.lineWidth = 6; for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * 46, cy + Math.sin(a) * 46); g.lineTo(cx + Math.cos(a) * 96, cy + Math.sin(a) * 96); g.stroke(); }
+    g.beginPath(); g.arc(cx, cy, 96, 0, 7); g.stroke(); g.fillStyle = '#ffe060'; g.beginPath(); g.arc(cx, cy, 44, 0, 7); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(cx - 12, cy - 12, 14, 0, 7); g.fill();
+    g.lineWidth = 10; g.beginPath(); g.moveTo(cx, 220); g.lineTo(cx, h); g.moveTo(0, 360); g.lineTo(w, 360); g.stroke();
+    const vg = g.createLinearGradient(0, 0, w, 0); vg.addColorStop(0, 'rgba(0,0,0,.25)'); vg.addColorStop(.5, 'rgba(255,255,255,.08)'); vg.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = vg; g.fillRect(0, 0, w, h); });
   A.vidriera = (o = {}) => { const w = o.ancho || 1.4, hh = o.alto || 3.2, pts = [[-w / 2, 0], [w / 2, 0], [w / 2, hh - w / 2]]; for (let i = 1; i < 12; i++) { const a = i / 12 * PI; pts.push([Math.cos(a) * w / 2, hh - w / 2 + Math.sin(a) * w / 2]); } pts.push([-w / 2, hh - w / 2]);
     const marco = pts.map(([x, y]) => [x * 1.25, y < .01 ? -.2 : (y - (hh - w / 2)) * 1.25 + (hh - w / 2) + (y > hh - w / 2 ? 0 : 0)]);
-    return N({ pos: o.pos, rot: o.rot, hijos: [N({ malla: MA.extrusion(marco, .3, 'vidM|' + w + '|' + hh), pos: [0, 0, -.1], mat: { color: '#ffffff', mapa: T.piedra('#9a96a0'), repetir: [1, 2] } }),
-      N({ malla: MA.extrusion(pts, .1, 'vidG|' + w + '|' + hh), pos: [0, 0, .06], mat: { color: '#ffffff', mapa: T.vidriera(), emision: o.luz == null ? .9 : o.luz, esp: .6 } })] }); };
+    return N({ pos: o.pos, rot: o.rot, hijos: [N({ malla: MA.extrusion(marco, .5, 'vidM|' + w + '|' + hh), pos: [0, 0, .12], mat: { color: '#ffffff', mapa: T.piedra('#9a96a0'), repetir: [1, 2] } }),
+      N({ malla: MA.extrusion(pts, .06, 'vidG|' + w + '|' + hh), pos: [0, 0, .4], mat: { color: '#ffffff', mapa: T.vidriera(), emision: o.luz == null ? .9 : o.luz, esp: .6 } })] }); };
   T.estandarte = (a = '#c82a2a', b = '#f4f0e8') => TX('estan' + a + b, 256, 512, (g, w, h) => { g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b; g.fillRect(w * .36, 0, w * .28, h); const r = RNG(2); mancha(g, w, h, 6, r, 'rgba(0,0,0,.18)'); ruido(g, w, h, 3000, .1, r);
     const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(0,0,0,.25)'); gr.addColorStop(.3, 'rgba(0,0,0,0)'); gr.addColorStop(.7, 'rgba(255,255,255,.1)'); gr.addColorStop(1, 'rgba(0,0,0,.3)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
   A.estandarte = (o = {}) => { const w = o.ancho || 1.1, hh = o.alto || 3; return N({ pos: o.pos, rot: o.rot, hijos: [cil(.05, w + .3, [0, hh, 0], { color: '#3a2414' }, .05, { rot: [0, 0, PI / 2] }), esf(.08, [-(w + .3) / 2, hh, 0], { color: '#d8b040', esp: 1 }), esf(.08, [(w + .3) / 2, hh, 0], { color: '#d8b040', esp: 1 }),

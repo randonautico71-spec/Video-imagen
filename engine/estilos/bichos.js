@@ -152,12 +152,18 @@ function bicho(x, y, s, o) {
   const hp = new Path2D(); hp.ellipse(0, 0, R, R * 1.13, 0, 0, 7); c.fillStyle = hg; c.fill(hp); c.lineWidth = OW; c.strokeStyle = mix(PIEL_S, '#0a0614', .6); c.stroke(hp);
   cara(R, EXP[o.exp || 'aburrido'], '#2a1820', { parpado: A.parpado, habla: o.habla || 0, giro: o.giro || 0 });
   // pelo
-  if (o.pelo) { const pc = o.pelo, pg = c.createLinearGradient(-R, -R * 1.3, R, -R * .3); pg.addColorStop(0, lit(pc, .3)); pg.addColorStop(.5, pc); pg.addColorStop(1, dk(pc, .35));
+  if (o.pelo && !/^vaquero/.test(o.sombrero || '')) { const pc = o.pelo, pg = c.createLinearGradient(-R, -R * 1.3, R, -R * .3); pg.addColorStop(0, lit(pc, .3)); pg.addColorStop(.5, pc); pg.addColorStop(1, dk(pc, .35));
     c.beginPath(); c.moveTo(-R * 1.04, -R * .1); c.bezierCurveTo(-R * 1.12, -R * 1.2, -R * .4, -R * 1.5, R * .1, -R * 1.34); c.bezierCurveTo(R * .8, -R * 1.3, R * 1.18, -R * .9, R * 1.04, -R * .1);
     c.bezierCurveTo(R * .85, -R * .55, R * .4, -R * .75, 0, -R * .62); c.bezierCurveTo(-R * .4, -R * .78, -R * .8, -R * .5, -R * 1.04, -R * .1); c.closePath(); c.fillStyle = pg; c.fill(); c.lineWidth = OW; c.strokeStyle = dk(pc, .6); c.stroke();
     c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = OW * .9; c.beginPath(); c.moveTo(-R * .6, -R * .95); c.quadraticCurveTo(-R * .1, -R * 1.22, R * .45, -R * 1.12); c.stroke(); }
   if (o.sombrero === 'gorra') { const gg = c.createLinearGradient(0, -R * 1.4, 0, -R * .5); gg.addColorStop(0, '#1d3270'); gg.addColorStop(1, '#0e1a40'); c.beginPath(); c.ellipse(0, -R * .5, R * 1.08, R * .78, 0, Math.PI, 2 * Math.PI); c.fillStyle = gg; c.fill(); c.lineWidth = OW; c.strokeStyle = '#080e24'; c.stroke();
     c.beginPath(); c.roundRect(-R * 1.1, -R * .6, R * 1.9, R * .2, R * .1); c.fillStyle = '#0b1636'; c.fill(); c.stroke(); elip(0, -R * 1.05, R * .14, R * .14, '#ffd54a', '#9a7a10', OW * .6); }
+  if (o.sombrero === 'vaquero' || o.sombrero === 'vaqueroN') { const sc = o.colorSombrero || (o.sombrero === 'vaqueroN' ? '#2a2026' : '#c8975a'), ln = dk(sc, .6);   // sombrero de vaquero: ala ancha curvada, copa con hendidura y cinta
+    const gc = c.createLinearGradient(-R, 0, R, 0); gc.addColorStop(0, lit(sc, .25)); gc.addColorStop(.55, sc); gc.addColorStop(1, dk(sc, .3));
+    c.beginPath(); c.moveTo(-R * .62, -R * .62); c.bezierCurveTo(-R * .7, -R * 1.25, -R * .5, -R * 1.5, -R * .2, -R * 1.42); c.quadraticCurveTo(0, -R * 1.28, R * .2, -R * 1.42); c.bezierCurveTo(R * .5, -R * 1.5, R * .7, -R * 1.25, R * .62, -R * .62); c.closePath(); c.fillStyle = gc; c.fill(); c.lineWidth = OW; c.strokeStyle = ln; c.stroke();
+    c.beginPath(); c.moveTo(-R * .64, -R * .8); c.quadraticCurveTo(0, -R * .72, R * .64, -R * .8); c.lineTo(R * .63, -R * .64); c.quadraticCurveTo(0, -R * .56, -R * .63, -R * .64); c.closePath(); c.fillStyle = o.cintaSombrero || '#3a2418'; c.fill(); c.stroke();
+    const gb = c.createLinearGradient(0, -R * .9, 0, -R * .4); gb.addColorStop(0, lit(sc, .2)); gb.addColorStop(1, dk(sc, .25));
+    c.beginPath(); c.moveTo(-R * 1.45, -R * .86); c.quadraticCurveTo(-R * 1.2, -R * .5, 0, -R * .48); c.quadraticCurveTo(R * 1.2, -R * .5, R * 1.45, -R * .86); c.quadraticCurveTo(R * 1.25, -R * .66, 0, -R * .64); c.quadraticCurveTo(-R * 1.25, -R * .66, -R * 1.45, -R * .86); c.closePath(); c.fillStyle = gb; c.fill(); c.stroke(); }
   if (o.gafas) { for (const s_ of [-1, 1]) elip(s_ * R * .42, R * .02, R * .28, R * .28, 'rgba(210,235,255,.18)', '#1a1020', OW * .9); c.strokeStyle = '#1a1020'; c.lineWidth = OW * .9; c.beginPath(); c.moveTo(-R * .14, R * .02); c.lineTo(R * .14, R * .02); c.stroke(); }
   c.restore(); for (const k of [0, 1]) if (delante[k]) brazo(k); c.restore(); }
 

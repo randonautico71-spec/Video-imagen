@@ -357,6 +357,7 @@ void main(){
       g.bindFramebuffer(g.FRAMEBUFFER, sm.fb); g.viewport(0, 0, tam, tam); g.clear(g.DEPTH_BUFFER_BIT);
       g.enable(g.DEPTH_TEST); g.depthMask(true); g.disable(g.BLEND); g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(1.5, 3); g.disable(g.CULL_FACE);
       g.useProgram(R.progS.p); g.uniformMatrix4fv(R.progS.u.uLuz, false, luzVP);
+      g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, null); g.uniform1i(R.progS.u.uMapa, 0);   // el mapa de sombras sigue enlazado en la unidad 0 al crearse: sin esto los objetos sin recorte no se dibujaban en el pase de sombras (no proyectaban sombra)
       for (const e of lista) { const mt = e.n.mat || {}; const tp = mt.tipo || 'mate';
         if (e.n.sinSombra || tp === 'rayosx' || tp === 'sombra' || tp === 'plano' || tp === 'agua' || (mt.alfa != null && mt.alfa < 0.5)) continue;
         const m = e.n.malla.dinamica ? actualizarMalla(g, e.n.malla) : subirMalla(g, e.n.malla);
