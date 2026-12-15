@@ -71,6 +71,32 @@ def avisar_rango(meta, total_s):
               f"{'alarga' if total_s < r[0] else 'recorta'} el guion.")
 
 
+PLANTILLA_CURIOSIDAD = """/* Tipo CURIOSIDAD (docs/TIPO_CURIOSIDAD.md): personajes 2D (VE.bicho) dentro de lugares 3D (VE.cur.lugar).
+   Lugares: VE.cur.lugares() -> oficina, saloon, neon, maquinas, premios, oeste, castillo, barrio, carretera, taller... (ver demo/lugares.html).
+   Cada escena: un lugar, un plano ('general' | 'medio' | 'primer') y un movimiento de camara suave a lo largo de la escena (ctx.p 0..1).
+   personajes: [{x, z, esc, o: opciones de VE.bicho}]: exp, gesto + tg, habla, camina, sombrero... (docs/PERSONAJES_CURIOSIDAD.md).
+   Fichas listas: P.HERO, P.COMP, P.POLI, P.JEFE; P.bicho(ficha, {extra}) las combina. Sin personajes: los de ejemplo del lugar. */
+const P = VE.cur.piezas;
+VE.proyecto({
+  estilo: 'DARK',
+  subtitulos: %s,                                           // una palabra cada vez; clave: ['palabra'] la pinta en amarillo (solo el giro)
+  escenas: [
+    (esc, t, ctx) => {                                      // 1. gancho (0-3 s): plano cercano y empuje
+      VE.cur.lugar(esc, 'oficina', t, { plano: 'primer', mov: { tipo: 'empuje', k: ctx.p },
+        personajes: [{ x: .3, z: .6, o: P.bicho(P.HERO, { exp: 'sorpresa', habla: ctx.voz(ctx.tg) }) }] });
+    },
+    (esc, t, ctx) => {                                      // 2. desarrollo: plano general con paneo
+      VE.cur.lugar(esc, 'saloon', t, { plano: 'general', mov: { tipo: 'paneo', k: ctx.p } });
+    },
+    (esc, t, ctx) => {                                      // 3. giro + cierre: «Asi que...» y letrero SIGUE A @randonautico
+      VE.cur.lugar(esc, 'premios', t, { plano: 'medio', mov: { tipo: 'alejar', k: ctx.p } });
+      VE.ed.cierre(esc, t, ctx.dur - 2.2, { captura: VE.ed.captura(esc, 'cierre') });
+    },
+  ],
+});
+"""
+
+
 def cmd_nuevo(a):
     d = RAIZ / 'proyectos' / a.tema
     if d.exists():
@@ -90,7 +116,11 @@ def cmd_nuevo(a):
         sub, guia = False, None
     (d / 'meta.json').write_text(json.dumps(meta, indent=2, ensure_ascii=False))
     (d / 'guion.md').write_text('Primer parrafo = primera escena.\n\nSegundo parrafo = segunda escena.\n')
-    (d / 'escenas.js').write_text("""/* Diseno visual de este video. Herramientas: VE.real (paisajes y objetos), VE.short (rotulos, pastillas, letrero final), VE.trazo/VE.med (luz). */
+    if a.tipo == 'curiosidad':
+        (d / 'guion.md').write_text('Gancho: la pregunta o la situacion rara, en 1-2 frases (0-3 s).\n\nSegundo parrafo = segunda escena.\n\nAsi que... vuelta al gancho con el giro final.\n')
+        (d / 'escenas.js').write_text(PLANTILLA_CURIOSIDAD % json.dumps(sub))
+    else:
+      (d / 'escenas.js').write_text("""/* Diseno visual de este video. Herramientas: VE.real (paisajes y objetos), VE.short (rotulos, pastillas, letrero final), VE.trazo/VE.med (luz). */
 VE.proyecto({
   estilo: 'LAB',
   subtitulos: %s,

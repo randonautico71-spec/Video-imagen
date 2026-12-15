@@ -12,7 +12,7 @@ echo "== Configuracion"
 python3 - <<'PY' && ok "tipos.json / perfiles_voz.json / calibracion.json coherentes" || mal "configuracion"
 import json,sys
 t=json.load(open('config/tipos.json')); p=json.load(open('config/perfiles_voz.json')); c=json.load(open('config/calibracion.json')); f=json.load(open('config/formatos.json'))
-for n in ('largo','short'):
+for n in ('largo','short','curiosidad'):
     x=t[n]; assert x['voz'] in p, (n,'voz sin perfil'); assert x['formato'] in f, (n,'formato'); assert x['musica'] in ('curiosos','aprender','meditacion')
     assert x['voz'] in c['voz']['palabras_por_min_habla'], (n,'sin wpm en calibracion'); m=p[x['voz']]['motor']
     assert m in c['voz']['carga_modelo_s'] and m in c['voz']['calculo_s_por_s_de_habla'], (n,'motor sin calibrar')
@@ -31,6 +31,9 @@ echo "== Proyecto de prueba (crear, estimar, avisos de rango)"
 python3 pipeline/vid.py nuevo _autotest --tipo short >/dev/null 2>&1 && printf "Hola.\n\nAdios.\n" > proyectos/_autotest/guion.md && \
   python3 pipeline/vid.py estimar _autotest 2>&1 | grep -q "fuera del rango" && ok "nuevo --tipo short + aviso de duracion fuera de rango" || mal "nuevo/estimar"
 rm -rf proyectos/_autotest
+python3 pipeline/vid.py nuevo _autotest_cur --tipo curiosidad >/dev/null 2>&1 && node -c proyectos/_autotest_cur/escenas.js 2>/dev/null && \
+  grep -q '"palabra"' proyectos/_autotest_cur/escenas.js && ok "nuevo --tipo curiosidad (plantilla VE.cur + subtitulo de una palabra)" || mal "nuevo --tipo curiosidad"
+rm -rf proyectos/_autotest_cur
 
 echo "== Efectos de sonido (sintesis de todos los tipos)"
 python3 - <<'PY' && ok "efectos.py: todos los tipos se sintetizan sin errores" || mal "efectos.py"

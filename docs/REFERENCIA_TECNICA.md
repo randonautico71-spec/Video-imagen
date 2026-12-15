@@ -63,6 +63,12 @@ Demo/revision: `demo/realismo.html?modo=paisaje|objetos|rayo&tipo=montanas|lago|
 - `VE.real.rayo(esc,{x0,y0,x1,y1,semilla,progreso,destello})` dinamico. La HORA fija luz/sombra/niebla de todo: usar la misma hora en paisaje y objetos.
 - Revisado a ojo solo en fotogramas fijos (sin video). Falta: ciudad/edificios, animales realistas, lluvia, mas objetos (torre, puente, barco de vapor...), personas.
 
+## TIPO CURIOSIDAD (engine/estilos/curiosidad.js, VE.cur; personajes engine/estilos/bichos.js, VE.bicho)
+- `VE.cur.lugar(esc, nombre, t, o)` → `{cam}`: lugar 3D (VE.vol) con personajes 2D dentro (con oclusión). `o`: `plano` ('general'|'medio'|'primer'), `foco`, `mov {tipo: empuje|alejar|paneo|subida|bajada|orbita, k: ctx.p, cant}`, `camara {pos, mira, fov}`, `personajes [{x, z, y, esc, o}]`, `objetos [nodos]`, `amb {...}`, `tinta`, `enfoque` (false = todo nítido), `q` (URLSearchParams, solo en la demo).
+- `VE.cur.lugares()`, `VE.cur.registrar(nombre, fn)`, `VE.cur.piezas` (caja, cil, esf, TX, CAM, render2, gente, bicho, HERO, COMP, POLI, JEFE…).
+- `VE.cur.subtitulo(esc, palabras, tg, {tam, y, clave, color, colorClave, trazo})`: una palabra cada vez. El runner lo usa con `subtitulos: {estilo: 'palabra', …}` (sin banda de subtítulos en `VE.zonas`).
+- `engine/video/index.html` carga atrezo.js, bichos.js y curiosidad.js. Plantilla: `vid.py nuevo <tema> --tipo curiosidad`. Guía: `docs/TIPO_CURIOSIDAD.md` §4.
+
 ## EDICION EDITORIAL (engine/estilos/edicion.js, VE.ed)
 Subtitulos arriba: en escenas.js `subtitulos: { estilo: 'editorial', clave: ['palabra', ...], marca: 'RANDONAUTICO', tam: 46 }` (el cuerpo se desplaza hacia abajo).
 Piezas: dato, tarjeta, etiqueta, ondas, medida, lupa, lupaImagen, chip, particulas, chorro, grano, vineta, zoom (camara 2D para transiciones «a traves»), captura, movil (cierre). Firma y opciones en la cabecera del fichero. Revision: `demo/edicion.html`.

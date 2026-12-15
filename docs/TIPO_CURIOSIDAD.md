@@ -1,18 +1,18 @@
 # TIPO CURIOSIDAD — Short de historia con giro: personajes 2D sencillos en un mundo 3D
 
 Estilo de un canal nuevo (de @randonautico o aparte; decide el usuario). Referencia: el canal de YouTube `@ricksclips3000` («Ricks Clips») y un Short suyo que pasó el usuario (45 s, 720×1280). **Se copia la manera de construir el vídeo, no sus textos ni sus temas.**
-Diseño de los personajes y del mundo: `docs/PERSONAJES_CURIOSIDAD.md`. Prototipo de imagen: `demo/estilo_ref.html` (revisión, no es un vídeo).
+Diseño de los personajes y del mundo: `docs/PERSONAJES_CURIOSIDAD.md`. Motor: `engine/estilos/curiosidad.js` (`VE.cur`, lugares y cámara) + `engine/estilos/bichos.js` (`VE.bicho`, personajes). Revisión de lugares: `demo/lugares.html?lugar=…&plano=…&mov=…&k=…`.
 
 ## 0. Qué está verificado y qué no
 - **Visto directamente** (página pública del canal, nov-dic 2026): 45 Shorts con título y vistas. Formato = curiosidad real (historia, ciencia, psicología, economía) contada como historia con paradoja. Títulos «Why…», «How…», «The … That …»; vistas altas 15–36 M en los de objeto/persona/lugar concreto (*The Ancient Jar That Warned an Empire*, *Why Perfect Railroads Don't Work*, *The Job Nobody Wants in Japan*), bajas (175–660 K) en los abstractos (*The Science Behind Slot Machines*, *Every Memory Has a Price*). Los últimos títulos son clips de humor aparte: **no** se copian.
 - **Visto en el Short de referencia** (18 fotogramas): personajes 2D de cabeza de huevo y cuerpo de alubia en lugares 3D con luz, cámara siempre en movimiento, subtítulo de una palabra. Estructura narrativa deducida de sus subtítulos (§2).
 - **Medido** (dic. 2026): 9 Shorts que pasó el usuario, transcritos y analizados (`docs/GUION_CURIOSIDAD.md`). **Sigue sin haber**: suscriptores y duración de los demás ~35 Shorts del canal (la página de cada vídeo pide sesión).
 
-## 1. Ficha (propuesta; el usuario decide)
+## 1. Ficha (tipo `curiosidad` de `config/tipos.json`; el usuario puede cambiarla)
 | | |
 |---|---|
-| Formato | vertical 1080×1920, 30 fps |
-| Duración | **45–65 s** (medido en 9 Shorts del canal de referencia: 45–65 s; media 56 s). `config/tipos.json` fija SHORT en 60–90 s: **pendiente de que el usuario elija** y, si es tipo nuevo, añadir `curiosidad` ahí |
+| Formato | vertical 1080×1920, 30 fps, `ss 1` (el 3D ya sale nítido; coste por fotograma pendiente de medir en un render real) |
+| Duración | **45–65 s** (medido en 9 Shorts del canal de referencia: 45–65 s; media 56 s). Puesto así en `config/tipos.json` → `curiosidad.duracion_s`; si el usuario quiere otro rango, se cambia ahí |
 | Voz | Carmen (ElevenLabs, peninsular), como el resto de shorts (`docs/TIPO_SHORT.md` §4, `estimate_only` primero, `generations_count = 1`) |
 | Música | `curiosos`, −14 LUFS (no cambiarla sin que lo pida) |
 | Subtítulos | **una palabra cada vez**, grandes, centrados (§5) |
@@ -36,20 +36,23 @@ Diseño de los personajes y del mundo: `docs/PERSONAJES_CURIOSIDAD.md`. Prototip
 - **Cámara y ritmo**: un plano nuevo cada **2–4 s** (corte o travelling), un cambio de lugar cada ~8–12 s; planos aéreos para situar, plano medio para la acción, primer plano de cara para el giro. Nada queda quieto: la cámara se mueve siempre, los personajes respiran o caminan.
 - **Sin** fuentes a pie de imagen, sin chips HOOK/PUPA/QUIZ, sin estilos Pollín ni pizarra. Carteles dentro del mundo (p. ej. un letrero de neón) sí, en el idioma del lugar o en el del vídeo.
 
-## 4. Pendiente de construir en el motor (hoy solo hay prototipo)
-Lo que existe: `demo/estilo_ref.html` (callejón nocturno 3D, 4 personajes, neón, subtítulo palabra a palabra). Faltan, en este orden:
-1. **Oclusión**: los personajes se dibujan tras renderizar todo, así que no se esconden tras objetos 3D. Solución: renderizar el mundo en dos capas (lejos / cerca del personaje) y dibujar el personaje entre ambas.
-2. **Módulo `engine/estilos/bichos.js`** (nombre provisorio): `VE.bicho.dibujar(esc, p, opciones)` con la ficha de `PERSONAJES_CURIOSIDAD.md` (cuerpos, pelo, accesorios, expresiones, acciones), sacado de `bicho()` del prototipo.
-3. **Acciones**: caminar, parar, girarse, señalar, coger objeto, sentarse, reaccionar. Gestos de cara (sorpresa, duda, sonrisa, ojos en blanco).
-4. **Lugares pintados** por tema (se crean para cada vídeo con piezas de `VE.vol`; ver `docs/GUIA_IMAGEN.md`).
-5. **Subtítulos de una palabra** con la API del motor (`ctx.palabra`) en vez del temporizador del prototipo.
-6. **Escenas `escenas.js`** y registro del tipo `curiosidad` en `config/tipos.json` cuando el usuario fije duración.
+## 4. El motor (construido, dic. 2026)
+- **Lugares** (`VE.cur.lugares()`): `oficina`, `saloon`, `neon`, `maquinas`, `premios`, `oeste`, `castillo`, `barrio`, `carretera`, `taller` y los demás de `demo/lugares.html`. Cada uno trae personajes de ejemplo; en el vídeo se pasan los propios.
+- **`VE.cur.lugar(esc, nombre, t, o)`** dibuja el lugar en 3D con los personajes dentro (con oclusión: se esconden tras los objetos) y devuelve `{cam}`. Opciones `o`:
+  - `plano`: `'general'` | `'medio'` | `'primer'` (cara para el giro). `foco: [x, y, z]` (por defecto, el primer personaje).
+  - `mov: {tipo, k}`: `'empuje'` | `'alejar'` | `'paneo'` | `'subida'` | `'bajada'` | `'orbita'`, con `k = ctx.p` (0→1 a lo largo de la escena) y `cant` opcional. `camara: {pos, mira, fov}` para fijarla a mano.
+  - `personajes: [{x, z, y?, esc?, o: opciones de VE.bicho}]`: `exp`, `gesto` + `tg`, `habla: ctx.voz(ctx.tg)`, `camina` + `ph`, `sombrero`, `brazoI`/`brazoD`… (`PERSONAJES_CURIOSIDAD.md`). Fichas listas en `VE.cur.piezas` (`HERO`, `COMP`, `POLI`, `JEFE`; `bicho(ficha, extra)` las combina).
+  - `objetos: [nodos VE.vol]` añadidos al lugar; `amb: {...}` cambia la luz; `tinta`, `enfoque: false` (todo nítido).
+- **Lugar propio de un vídeo**: `VE.cur.registrar('nombre', fn)` con las piezas de `VE.cur.piezas` (caja, cil, esf, TX, CAM, render2, gente…), copiando la forma de un lugar de `curiosidad.js`.
+- **Subtítulo de una palabra**: `subtitulos: {estilo: 'palabra', tam, y, clave: ['palabra del giro']}` en `escenas.js`; lo pinta el runner con `VE.cur.subtitulo` (§5).
+- **Cierre**: `VE.ed.cierre(esc, t, ctx.dur - 2.2, {captura: VE.ed.captura(esc, 'cierre')})` en la última escena (oscurece y muestra «SIGUE A @randonautico»).
+- Falta (mejoras, no bloquean): acciones de coger objeto y sentarse; medir el coste real de render por fotograma.
 
 ## 5. Subtítulos
-Una palabra cada vez (como en la referencia), centrada, tipografía Fredoka 700, ~3,5 % del alto, trazo oscuro grueso para legibilidad sobre cualquier luz, a ~70–80 % de la altura (dentro de la zona segura; zonas estimadas, sin verificar). Sin palabra resaltada de color salvo la clave del giro.
+Una palabra cada vez (como en la referencia; `VE.cur.subtitulo`), centrada, tipografía Fredoka 700, ~4 % del alto (`tam` 78), entra con un pequeño salto, trazo oscuro grueso para legibilidad sobre cualquier luz, a ~72 % de la altura (`y`; zonas seguras estimadas, sin verificar). Sin palabra resaltada de color salvo la clave del giro (`clave`, amarillo `#ffd54a`).
 
 ## 6. Flujo de producción
-1. `python3 pipeline/vid.py nuevo <tema> --tipo short` (hasta que exista el tipo `curiosidad`).
+1. `python3 pipeline/vid.py nuevo <tema> --tipo curiosidad` (crea `escenas.js` con la plantilla de `VE.cur`: gancho en primer plano, desarrollo, giro y letrero).
 2. Investigar y escribir `datos.md` (niveles V/V*/S/E/X) → `guion.md` (1 párrafo = 1 escena) → `revisar_guion.py`.
 3. `estimar` → voz Carmen (ver `TIPO_SHORT.md`) → `escenas.js` (mundo + personajes + cámara por párrafo) → `musica` → `mezcla`.
 4. `qa --stills t1,t2,…` uno por escena y **mirar las imágenes** (contraste de subtítulos, personaje dentro del plano, nada recortado).
