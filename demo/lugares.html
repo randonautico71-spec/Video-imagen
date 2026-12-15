@@ -115,7 +115,7 @@ const bicho = (o, ex) => Object.assign({}, o, ex);
 const PLANO = Q.get('plano') || 'general', AT = V.atrezo;
 let POST = {};
 /* Camara del plano: 'general' usa la del lugar; 'medio' se acerca al protagonista (foco = [x, z] de sus pies) con el fondo desenfocado. */
-const CAM = (general, foco, o = {}) => { const tinta = { fuerza: 1, grosor: o.grosor || 2.2, color: o.tinta || '#120c18', local: .3, umbral: .01 };
+const CAM = (general, foco, o = {}) => { const tinta = Q.get('tinta') ? { fuerza: 1, grosor: o.grosor || 2.2, color: o.tinta || '#120c18', local: .3, umbral: .01 } : null;   // las referencias no llevan contorno en el mundo, solo en los personajes
   if (PLANO !== 'medio' || !foco) { const d = foco ? Math.hypot(general.pos[0] - foco[0], general.pos[2] - foco[1]) : 6; POST = { tinta, enfoque: { distancia: d, rango: Math.max(5, d * 1.4), radio: 2.5 } }; return general; }
   const lado = o.lado || (foco[0] > 0 ? -1 : 1), dist = o.dist || 2.7, pos = [foco[0] + lado * .9, o.alto || 1.05, foco[1] + dist], mira = [foco[0] - lado * .25, .82, foco[1] - 1.5];
   const cam = V.camara({ pos, mira, fov: 46, lejos: general.lejos, arriba: [0, 1, 0] }); POST = { tinta, enfoque: { distancia: Math.hypot(pos[0] - foco[0], pos[2] - foco[1]), rango: 1.1, radio: 11 } }; return cam; };
@@ -214,7 +214,6 @@ const LUG = {
     gente(cam, [{ x: -.6, z: -2.6, o: bicho(HERO, { exp: 'pícaro', brazoD: [.5, .1] }) }, { x: -2.4, z: -5.7, o: bicho({ cuerpo: '#c4342a', pelo: '#2a2018', sombrero: '' }, { exp: 'sorpresa' }) }, { x: 2.6, z: -7.7, o: bicho({ cuerpo: '#7b4fb0', pelo: '#c9b27a', pant: '#2a2a40' }, { exp: 'carcajada' }) }, { x: 1.2, z: -10.3, o: bicho(POLI, { exp: 'sospecha' }) }], { tinte: 'rgba(255,170,90,.2)', lado: [1, 'rgba(255,210,130,.35)'], suelo: 'rgba(40,15,5,.4)', reflejo: .1, bloom: .28 });
     fin(); acabado({ fase: 'final', vineta: .6, tinte: 'rgba(255,160,80,.45)' }); },
   barrio(t) {
-    AT.cielo(c, W, H, '#2a78e4', '#cfeaff', .62); AT.nubes(c, W, H, [{ x: 120, y: 260, ancho: 420, semilla: 1 }, { x: 760, y: 170, ancho: 520, semilla: 2 }, { x: 980, y: 420, ancho: 300, semilla: 3 }, { x: 420, y: 520, ancho: 260, semilla: 4 }], t);
     const h = [], fg = [], ces = AT.tex.cesped('#5cb83a');
     h.push(caja(80, .1, 80, [0, -.05, -20], { color: '#ffffff', mapa: ces, repetir: [26, 26], esp: .05, envolver: .3 }));
     h.push(caja(80, .06, 7, [0, -.02, 9], { color: '#ffffff', mapa: AT.tex.asfalto(), repetir: [16, 1.4], esp: .2 }), caja(80, .06, .14, [0, .015, 9], { color: '#f2d040', emision: .1 }));
@@ -224,31 +223,34 @@ const LUG = {
     h.push(AT.casa({ pos: [-.6, 0, -12.5], ancho: 9, fondo: 7, color: '#f4f0e4', tejado: '#46506a', contra: '#36588c', semilla: 1 }));
     h.push(AT.casa({ pos: [-15, 0, -13], rot: [0, .25, 0], ancho: 8, fondo: 7, color: '#e8d9b0', tejado: '#7a3a2a', contra: '#5a3a2a', semilla: 2 }), AT.casa({ pos: [14, 0, -14], rot: [0, -.2, 0], ancho: 8, fondo: 7, color: '#cfe0e8', tejado: '#3a3a44', contra: '#2a2a2a', semilla: 3, porche: false }));
     h.push(AT.coche({ pos: [3.6, 0, -1.6], rot: [0, -.12, 0], color: '#d8262a', tipo: 'sedan' }), AT.coche({ pos: [-9, 0, 8.2], rot: [0, PI / 2, 0], color: '#f2f2f0', tipo: 'suv', llanta: '#c8ccd4', radios: 6 }));
-    for (const [x, z, al, se, an] of [[-6.5, -6, 6.5, 1, 4.2], [8, -8, 7, 2, 4.5], [-20, -24, 8, 3], [20, -26, 8.5, 4], [-2, -30, 9, 5], [11, -30, 8, 6]]) h.push(AT.arbol({ pos: [x, 0, z], alto: al, semilla: se, ancho: an }));
+    for (const [x, z, al, se, tp] of [[-6.5, -6, 7.5, 1], [8, -8, 8, 2], [-20, -24, 9, 3], [20, -26, 9.5, 4, 'alto'], [-2, -30, 10, 5], [11, -30, 9, 6, 'pino'], [-12, -34, 11, 7, 'pino'], [5, -38, 9, 8], [-28, -30, 9, 9], [26, -36, 10, 10]]) h.push(AT.arbolPlano({ pos: [x, 0, z], alto: al, semilla: se, tipo: tp }));
     h.push(AT.valla({ desde: [-11, -5.5], hasta: [-5.2, -5.5] }), AT.valla({ desde: [6, -5.5], hasta: [12, -5.5] }), AT.seto({ pos: [-3.8, 0, -7.8], largo: 4 }), AT.seto({ pos: [1.4, 0, -7.8], largo: 1.6, semilla: 2 }));
     h.push(AT.buzon({ pos: [-2.8, 0, 3.1] }), AT.poste({ pos: [-4, 0, 6.1] }), AT.poste({ pos: [16, 0, 6.1] }), AT.poste({ pos: [-24, 0, 6.1] }));
     for (const [y, dx] of [[7.15, -.8], [7.15, .8], [6.65, -.3]]) h.push(AT.cable([-24 + dx * .8, y, 6.1], [-4 + dx * .8, y, 6.1], .55), AT.cable([-4 + dx * .8, y, 6.1], [16 + dx * .8, y, 6.1], .55));
     h.push(AT.cesped({ x0: -16, x1: 2, z0: -6, z1: 3.3, alto: .1, semilla: 1, briznas: false }), AT.hierba({ x0: -9, x1: 2, z0: -4, z1: 3.3, cerca: [-1.2, 3.3], r0: 3.2, densidad: +(Q.get('dens') || 2200), alto: .17 }), AT.cesped({ x0: 5.2, x1: 16, z0: -6, z1: 3.3, alto: .1, semilla: 3 }));
     for (const [x, z] of [[-3.6, -.8], [-2.2, 2.3], [5.8, 1.6]]) h.push(esf(.4, [x, .1, z], { color: '#4f9a32', envolver: .4 }, [.5, .32, .45]), ...[0, 1, 2].map(i => esf(.09, [x - .2 + i * .2, .4, z + .2], { color: ['#ff6a8a', '#ffd84a', '#ffffff'][i], emision: .15 })));
-    const cam = CAM(V.camara({ pos: [-1.4, 1.15, 5.8], mira: [2.4, 1.45, -8], fov: 58, arriba: [0, 1, 0], lejos: 160 }), [1.1, 1.1]);
+    const cam = CAM(V.camara({ pos: [-1.4, 1.15, 5.8], mira: [2.4, 1.45, -8], fov: 58, arriba: [0, 1, 0], lejos: 160 }), [1.1, 1.1]); AT.mirar(h, cam);
+    AT.cieloRef(c, W, H, { hy: PLANO === 'medio' ? .42 : .5, t, semilla: 1 });
     const fin = render2(h, fg, cam, { ambiente: { luz: { dir: [-.45, .8, .5], color: '#fff4dc', intensidad: 1.25 }, cielo: '#a8d4ff', suelo: '#6aa040', ambiente: .62, borde: { color: '#ffffff', intensidad: .25 } }, sombras: { centro: [0, 0, -5], radio: 19, tam: 3072 }, niebla: { color: '#cfe6ff', cerca: 40, lejos: 150 } });
     gente(cam, [{ x: 1.1, z: 1.1, o: bicho(HERO, { exp: 'sospecha', gesto: 'senala', tg: 1, giro: .3 }) }, { x: -.2, z: -.4, o: bicho(COMP, { exp: 'sorpresa', gesto: 'manos_cabeza', tg: 1 }) }, { x: -2.4, z: -3.8, o: bicho(POLI, { exp: 'aburrido', camina: 1 }) }], { tinte: 'rgba(255,250,230,.06)', lado: [-1, 'rgba(255,250,220,.22)'], suelo: 'rgba(20,60,10,.2)', bloom: .15 });
     fin(); acabado({ fase: 'final', vineta: .25, tinte: 'rgba(255,245,220,.15)' }); },
   carretera(t) {
-    AT.cielo(c, W, H, '#1f6fe0', '#cfeaff', .5); AT.nubes(c, W, H, [{ x: 100, y: 330, ancho: 300, semilla: 5 }, { x: 600, y: 250, ancho: 380, semilla: 6 }, { x: 900, y: 480, ancho: 240, semilla: 7 }], t);
     const h = [];
-    h.push(caja(16, .06, 200, [0, -.02, -60], { color: '#ffffff', mapa: AT.tex.asfalto(), repetir: [3, 40], esp: .25, dureza: 20 }));
-    for (let z = 10; z > -150; z -= 9) for (const x of [-2.6, 2.6]) h.push(caja(.16, .02, 3.6, [x, .02, z], { color: '#f4f4f0' }, { bisel: 0 }));
-    for (const x of [-7.6, 7.6]) h.push(caja(.2, .02, 200, [x, .02, -60], { color: '#f4f4f0' }, { bisel: 0 }));
-    h.push(AT.cesped({ x0: -30, x1: -8.3, z0: -150, z1: 10, alto: .1, briznas: false }), AT.cesped({ x0: 8.3, x1: 30, z0: -150, z1: 10, alto: .1, briznas: false }));
-    for (let z = 0; z > -160; z -= 6) h.push(caja(.08, 2.6, 6, [-12, 1.3, z], { color: '#d8d4c8', mapa: AT.tex.acera(), repetir: [1, 1] }, { bisel: 0 }));
-    for (let i = 0; i < 16; i++) h.push(AT.arbol({ pos: [(i % 2 ? -16 : 15) + (i % 3) * 2, 0, -8 - i * 9], alto: 6 + (i % 4), semilla: 10 + i, ancho: 4 }));
-    for (let z = -4; z > -160; z -= 34) h.push(AT.poste({ pos: [10.5, 0, z] }));
-    h.push(AT.coche({ pos: [1.6, 0, -5.5], rot: [0, -.35 + Math.sin(t) * .02, 0], color: '#d81e24', tipo: 'sedan' }), AT.coche({ pos: [-3.6, 0, -18], rot: [0, 0, 0], color: '#f2f2f0', tipo: 'suv', llanta: '#c8ccd4', radios: 6 }), AT.coche({ pos: [3.4, 0, -40], color: '#2a5ad8', tipo: 'sedan' }));
-    const cam = CAM(V.camara({ pos: [-1.6, 1.2, 1.8], mira: [1.2, .9, -8], fov: 52, arriba: [0, 1, 0], lejos: 220 }), null);
-    POST.enfoque = { distancia: 7.5, rango: 6, radio: 3 };
-    const fin = render2(h, [], cam, { ambiente: { luz: { dir: [-.5, .75, .45], color: '#fff6e4', intensidad: 1.3 }, cielo: '#9ccaff', suelo: '#7a7a70', ambiente: .6, borde: { color: '#ffffff', intensidad: .25 } }, sombras: { centro: [1, 0, -8], radio: 14, tam: 3072 }, niebla: { color: '#d6ebff', cerca: 50, lejos: 210 } });
-    gente(cam, [], {}); fin(); acabado({ fase: 'final', vineta: .2, tinte: 'rgba(255,245,225,.12)' }); },
+    h.push(caja(18, .06, 260, [0, -.02, -100], { color: '#ffffff', mapa: AT.tex.asfalto(), repetir: [3, 50], esp: .25, dureza: 20 }));
+    for (let z = 10; z > -200; z -= 9) for (const x of [-3, 3]) h.push(caja(.16, .02, 3.6, [x, .02, z], { color: '#f4f4f0' }, { bisel: 0 }));
+    for (const x of [-8.6, 8.6]) h.push(caja(.2, .02, 260, [x, .02, -100], { color: '#f4f4f0' }, { bisel: 0 }));
+    h.push(caja(3, .07, 260, [-10.5, -.01, -100], { color: '#ffffff', mapa: AT.tex.acera(), repetir: [1, 80] }));
+    h.push(AT.cesped({ x0: -40, x1: -12, z0: -220, z1: 12, alto: .08, briznas: false }), AT.cesped({ x0: 9.2, x1: 40, z0: -220, z1: 12, alto: .08, briznas: false }));
+    h.push(AT.muro({ desde: [-13.5, 12], hasta: [-13.5, -220], alto: 3.6 }));
+    const r = AT.rng(17);
+    for (let i = 0; i < 150; i++) { const z = 4 - i * 1.6 - r() * 3, lado = i % 2 === 0 ? 1 : -1, x = lado < 0 ? -16 - r() * 18 : 11 + r() * 14, tp = r() < .22 ? 'pino' : (r() < .3 ? 'alto' : 'frondoso'); h.push(AT.arbolPlano({ pos: [x, 0, z], alto: (tp === 'pino' ? 11 : 8) * (.75 + r() * .5), tipo: tp, semilla: i })); }
+    for (let z = -6; z > -220; z -= 38) { h.push(AT.poste({ pos: [12, 0, z] })); h.push(AT.poste({ pos: [-16, 0, z - 12] })); }
+    h.push(AT.coche({ pos: [2.9, 0, -4.2], rot: [0, PI - .75 + Math.sin(t) * .02, 0], color: '#e0161e', tipo: 'sedan' }), AT.coche({ pos: [-.6, 0, -10], rot: [0, .05, 0], color: '#f2f2f0', tipo: 'suv', llanta: '#2a2c32', radios: 6 }), AT.coche({ pos: [4.2, 0, -46], color: '#2a5ad8', tipo: 'sedan' }), AT.coche({ pos: [-4.4, 0, -70], color: '#8a8e96', tipo: 'suv' }));
+    const cam = CAM(V.camara({ pos: [1.2, 1.25, 3.5], mira: [-1.6, 1.3, -20], fov: 52, arriba: [0, 1, 0], lejos: 260 }), null);
+    POST.enfoque = { distancia: 9, rango: 8, radio: 5 }; AT.mirar(h, cam);
+    AT.cieloRef(c, W, H, { hy: +(Q.get('hy') || .47), t, semilla: 2 });
+    const fin = render2(h, [], cam, { ambiente: { luz: { dir: [-.5, .75, .45], color: '#fff6e4', intensidad: 1.3 }, cielo: '#9ccaff', suelo: '#7a7a70', ambiente: .62, borde: { color: '#ffffff', intensidad: .2 } }, sombras: { centro: [1, 0, -8], radio: 16, tam: 3072 }, niebla: { color: '#d4e8fb', cerca: 70, lejos: 420 } });
+    gente(cam, [], {}); fin(); acabado({ fase: 'final', vineta: .15, tinte: 'rgba(255,245,225,.1)' }); },
   taller(t) {
     AT.cielo(c, W, H, '#1f6fe0', '#cfeaff', .55); const ang = +(Q.get('ang') || 35) * PI / 180, d = +(Q.get('d') || 7), tipo = Q.get('tipo') || 'sedan';
     const h = [caja(40, .06, 40, [0, -.03, 0], { color: '#ffffff', mapa: AT.tex.asfalto(), repetir: [8, 8], esp: .2 }), AT.coche({ pos: [0, 0, 0], color: Q.get('col') || '#d81e24', tipo })];
