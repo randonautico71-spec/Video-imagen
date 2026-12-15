@@ -43,6 +43,10 @@ Diseño de los personajes y del mundo: `docs/PERSONAJES_CURIOSIDAD.md`. Motor: `
   - `mov: {tipo, k}`: `'empuje'` | `'alejar'` | `'paneo'` | `'subida'` | `'bajada'` | `'orbita'`, con `k = ctx.p` (0→1 a lo largo de la escena) y `cant` opcional. `camara: {pos, mira, fov}` para fijarla a mano.
   - `personajes: [{x, z, y?, esc?, o: opciones de VE.bicho}]`: `exp`, `gesto` + `tg`, `habla: ctx.voz(ctx.tg)`, `camina` + `ph`, `sombrero`, `brazoI`/`brazoD`… (`PERSONAJES_CURIOSIDAD.md`). Fichas listas en `VE.cur.piezas` (`HERO`, `COMP`, `POLI`, `JEFE`; `bicho(ficha, extra)` las combina).
   - `objetos: [nodos VE.vol]` añadidos al lugar; `amb: {...}` cambia la luz; `tinta`, `enfoque: false` (todo nítido).
+- **Director automático: `VE.cur.escena(esc, t, ctx, def)`**: la forma normal de escribir `escenas.js` (una escena = un párrafo), declarada en vez de programada:
+  - `lugar`, `personajes: {nombre: {ficha: 'HERO'|'COMP'|'POLI'|'JEFE' u objeto, x, z, o}}`, `habla: 'nombre'` (boca con la voz; sin él, narrador).
+  - `acciones: [{en: 'palabra' (n) o t, quien, exp | gesto (dura) | ir: [x, z] (dur, camina solo) | camina | giro}]`: pasan cuando la voz dice esa palabra.
+  - Planos automáticos: un corte cada ~3 s (`cada`) pegado al inicio de una palabra, rotando general / medio / primer con movimiento de cámara y foco en los personajes; la 1.ª escena arranca en la cara (gancho); `giro: true` cierra la escena en primer plano del protagonista. Para fijarlos: `planos: [{plano, mov, foco: 'nombre', en: 'palabra', lugar}]`. `VE.cur.planos(ctx, def)` devuelve la lista para revisarla.
 - **Lugar propio de un vídeo**: `VE.cur.registrar('nombre', fn)` con las piezas de `VE.cur.piezas` (caja, cil, esf, TX, CAM, render2, gente…), copiando la forma de un lugar de `curiosidad.js`.
 - **Subtítulo de una palabra**: `subtitulos: {estilo: 'palabra', tam, y, clave: ['palabra del giro']}` en `escenas.js`; lo pinta el runner con `VE.cur.subtitulo` (§5).
 - **Cierre**: `VE.ed.cierre(esc, t, ctx.dur - 2.2, {captura: VE.ed.captura(esc, 'cierre')})` en la última escena (oscurece y muestra «SIGUE A @randonautico»).

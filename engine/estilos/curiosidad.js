@@ -118,7 +118,7 @@ const CAM = (general, foco, o = {}) => { const tq = qp('tinta'), conT = O.tinta 
   let cam, pl = plano();
   if (O.camara) { cam = V.camara(Object.assign({ fov: 50, lejos: general.lejos }, O.camara)); const f = foco || [cam.mira[0], cam.mira[2]]; POST = { tinta, enfoque: O.enfoque || { distancia: Math.hypot(cam.pos[0] - f[0], cam.pos[2] - f[1]), rango: 3, radio: 4 } }; }
   else if ((pl !== 'medio' && pl !== 'primer') || !foco) { const d = foco ? Math.hypot(general.pos[0] - foco[0], general.pos[2] - foco[1]) : 6; POST = { tinta, enfoque: { distancia: d, rango: Math.max(5, d * 1.4), radio: 2.5 } }; cam = general; }
-  else { const pr = pl === 'primer', lado = O.lado || o.lado || (foco[0] > 0 ? -1 : 1), dist = O.dist || (pr ? 1.55 : o.dist || 2.7), pos = [foco[0] + lado * (pr ? .45 : .9), O.alto || (pr ? 1.12 : o.alto || 1.05), foco[1] + dist], mira = [foco[0] - lado * (pr ? .1 : .25), pr ? 1.0 : .82, foco[1] - 1.5];
+  else { const pr = pl === 'primer', lado = O.lado || o.lado || (foco[0] > 0 ? -1 : 1), dist = O.dist || (pr ? 1.55 : o.dist || 2.7), pos = [foco[0] + lado * (pr ? .45 : .9), O.alto || (pr ? 1.12 : o.alto || 1.05), foco[1] + dist], mira = [foco[0] - lado * (pr ? .38 : .25), pr ? 1.0 : .82, foco[1] - 1.5];   // primer plano: la cara centrada (con .1 quedaba cortada en el borde)
     cam = V.camara({ pos, mira, fov: pr ? 42 : 46, lejos: general.lejos, arriba: [0, 1, 0] }); POST = { tinta, enfoque: { distancia: Math.hypot(pos[0] - foco[0], pos[2] - foco[1]), rango: pr ? .7 : 1.1, radio: pr ? 13 : 11 } }; }
   if (O.mov) cam = mover(cam, O.mov, foco);
   if (O.enfoque !== undefined) POST.enfoque = O.enfoque || null;   // false = todo enfocado
@@ -465,6 +465,54 @@ CUR.subtitulo = function (esc_, palabras, tg, o = {}) {
   x.fillStyle = 'rgba(8,6,14,.55)'; x.fillText(txt, 4 * k, 6 * k);                                         // sombra desplazada (sin shadowBlur)
   x.lineWidth = tam * .2; x.strokeStyle = o.trazo || '#0c0a12'; x.strokeText(txt, 0, 0); x.fillStyle = clave ? (o.colorClave || '#ffd54a') : (o.color || '#ffffff'); x.fillText(txt, 0, 0);
   x.restore(); };
+/* ESCENA DECLARADA (director automatico). Una escena de escenas.js = un parrafo; se describe, no se programa:
+   VE.cur.escena(esc, t, ctx, {
+     lugar: 'saloon',                                   // o por plano: planos[i].lugar
+     personajes: { ana: {ficha: 'HERO', x: .3, z: .6, o: {exp: 'aburrido'}}, poli: {ficha: 'POLI', x: -1, z: -2} },
+     habla: 'ana',                                      // a quien se le mueve la boca con la voz (sin habla = narrador)
+     acciones: [ {en: 'dinero', quien: 'ana', exp: 'sorpresa'}, {en: 'policia', quien: 'poli', gesto: 'senala'},
+                 {en: 'salio', quien: 'ana', ir: [1.5, -3], dur: 2} ],   // en = palabra (n: aparicion) o t: segundos
+     planos: [ {plano: 'general', mov: 'empuje'}, {plano: 'primer', foco: 'ana', mov: 'orbita', en: 'dinero'} ],   // opcional: sin planos -> automaticos
+     giro: true,                                        // el ultimo plano es primer plano del protagonista con empuje (el giro)
+     objetos, amb, tinta, enfoque })                    // pasan tal cual a VE.cur.lugar
+   Planos automaticos: un corte cada ~2-4 s (pegado al inicio de una palabra), alternando general / medio / primer y movimiento de camara. */
+const FICHAS = () => ({ HERO, COMP, POLI, JEFE });
+const tPal = (ctx, a) => { if (a.t != null) return a.t; if (!a.en) return 0; const w = ctx.buscar ? ctx.buscar(a.en, a.n || 0) : ctx.palabra(a.en); return w ? w.ini : null; };
+const PATRON = [{ plano: 'general', mov: 'empuje' }, { plano: 'medio', mov: 'paneo' }, { plano: 'primer', mov: 'empuje' }, { plano: 'medio', mov: 'orbita' }, { plano: 'general', mov: 'alejar' }, { plano: 'primer', mov: 'orbita' }, { plano: 'medio', mov: 'subida' }];
+CUR.planos = function (ctx, d = {}) {   // lista de planos de la escena: [{ini, fin, plano, mov, foco, lugar}] en tiempo de la escena
+  const dur = ctx.dur, nom = Object.keys(d.personajes || {}), pal = ctx.palabras || [];
+  let L;
+  if (d.planos && d.planos.length) {
+    L = d.planos.map((q, i) => Object.assign({}, q, { ini: i === 0 ? 0 : (tPal(ctx, q) != null ? tPal(ctx, q) : i * dur / d.planos.length) }));
+  } else {
+    const n = Math.max(1, Math.round(dur / (d.cada || 3))), s = (ctx.i || 0) * 3;
+    L = []; for (let i = 0; i < n; i++) { let ini = i * dur / n;
+      if (i > 0 && pal.length) { const w = pal.reduce((b, x) => Math.abs(x.ini - ini) < Math.abs(b.ini - ini) ? x : b); if (Math.abs(w.ini - ini) < .7) ini = w.ini; }
+      const P = PATRON[(s + i) % PATRON.length]; L.push(Object.assign({ ini }, P, { foco: P.plano === 'general' ? null : (d.habla || nom[(i + (ctx.i || 0)) % Math.max(1, nom.length)] || null) })); }
+    if (d.giro && n > 1) Object.assign(L[n - 1], { plano: 'primer', mov: 'empuje', foco: d.protagonista || d.habla || nom[0] || null });
+    if ((ctx.i || 0) === 0 && !d.planos) Object.assign(L[0], { plano: 'primer', mov: 'empuje', foco: d.protagonista || d.habla || nom[0] || null });   // gancho: arranca en la cara
+  }
+  L.sort((a, b) => a.ini - b.ini); L.forEach((q, i) => { q.fin = i + 1 < L.length ? L[i + 1].ini : dur; q.lugar = q.lugar || d.lugar; }); return L; };
+const posEn = (p, acc, t) => {   // posicion del personaje en t con sus desplazamientos (ir) y si esta caminando
+  let x = p.x || 0, z = p.z || 0, camina = 0, ry = null;
+  acc.filter(a => a.ir).forEach(a => { const t0 = a.t0, d = a.dur || 1.5; if (t < t0) return; const k = Math.min(1, (t - t0) / d), x0 = x, z0 = z; x = x0 + (a.ir[0] - x0) * k; z = z0 + (a.ir[1] - z0) * k; if (k < 1) camina = 1; });
+  return { x, z, camina }; };
+CUR.escena = function (esc_, t, ctx, d = {}) {
+  const per = d.personajes || {}, F = FICHAS();
+  const acc = (d.acciones || []).map(a => Object.assign({}, a, { t0: tPal(ctx, a) })).filter(a => a.t0 != null).sort((a, b) => a.t0 - b.t0);
+  const L = CUR.planos(ctx, d); let q = L[0]; for (const x of L) if (t >= x.ini) q = x;
+  const pos = {}, lista = Object.keys(per).map((k, i) => { const p = per[k], mias = acc.filter(a => a.quien === k);
+    const o = Object.assign({ semilla: i * 1.3 }, typeof p.ficha === 'string' ? F[p.ficha] : (p.ficha || {}), p.o || {});
+    mias.forEach(a => { if (t < a.t0) return; const u = t - a.t0;
+      if (a.exp) o.exp = a.exp; if (a.giro != null) o.giro = a.giro; if (a.camina != null) o.camina = a.camina;
+      if (a.gesto) { if (u < (a.dura || 2.4)) { o.gesto = a.gesto; o.tg = u; } else if (o.gesto === a.gesto) { delete o.gesto; delete o.tg; } } });
+    const P = posEn(p, mias, t); pos[k] = P; if (P.camina) o.camina = 1;
+    if (d.habla === k) o.habla = ctx.voz(ctx.tg);
+    return { x: P.x, z: P.z, y: p.y, esc: p.esc, o }; });
+  const foco = q.foco && pos[q.foco] ? [pos[q.foco].x, pos[q.foco].z] : null, k = Math.max(0, Math.min(1, (t - q.ini) / Math.max(.3, q.fin - q.ini)));
+  const r = CUR.lugar(esc_, q.lugar, t, { plano: q.plano, mov: typeof q.mov === 'string' ? { tipo: q.mov, k } : Object.assign({ k }, q.mov || { tipo: 'empuje' }), foco, camara: q.camara, personajes: lista.length ? lista : undefined,
+    objetos: d.objetos, amb: d.amb, tinta: d.tinta, enfoque: d.enfoque, tAnim: t });
+  return Object.assign(r, { plano: q, planos: L }); };
 CUR.registrar = (nombre, fn) => { LUG[nombre] = fn; };   // lugar propio de un video: fn(t) con las mismas piezas (usa VE.cur.piezas)
 CUR.piezas = { caja, cil, esf, TX, CAM, render2, gente, glow, rayo, capa2D, acabado, fondoCielo, arriba, bicho, mix, RND, HERO, COMP, POLI, JEFE, opciones: () => O, contexto: () => ({ esc, c, W, H }) };
 })(window.VE = window.VE || {});

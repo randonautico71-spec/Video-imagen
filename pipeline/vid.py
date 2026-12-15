@@ -71,25 +71,26 @@ def avisar_rango(meta, total_s):
               f"{'alarga' if total_s < r[0] else 'recorta'} el guion.")
 
 
-PLANTILLA_CURIOSIDAD = """/* Tipo CURIOSIDAD (docs/TIPO_CURIOSIDAD.md): personajes 2D (VE.bicho) dentro de lugares 3D (VE.cur.lugar).
-   Lugares: VE.cur.lugares() -> oficina, saloon, neon, maquinas, premios, oeste, castillo, barrio, carretera, taller... (ver demo/lugares.html).
-   Cada escena: un lugar, un plano ('general' | 'medio' | 'primer') y un movimiento de camara suave a lo largo de la escena (ctx.p 0..1).
-   personajes: [{x, z, esc, o: opciones de VE.bicho}]: exp, gesto + tg, habla, camina, sombrero... (docs/PERSONAJES_CURIOSIDAD.md).
-   Fichas listas: P.HERO, P.COMP, P.POLI, P.JEFE; P.bicho(ficha, {extra}) las combina. Sin personajes: los de ejemplo del lugar. */
-const P = VE.cur.piezas;
+PLANTILLA_CURIOSIDAD = """/* Tipo CURIOSIDAD (docs/TIPO_CURIOSIDAD.md §4): una escena = un parrafo del guion, DECLARADA con VE.cur.escena.
+   lugar: VE.cur.lugares() -> oficina, saloon, neon, maquinas, premios, oeste, castillo, barrio, carretera, taller...
+   personajes: {nombre: {ficha: 'HERO'|'COMP'|'POLI'|'JEFE' u objeto, x, z, o: opciones de VE.bicho}} (docs/PERSONAJES_CURIOSIDAD.md)
+   acciones: [{en: 'palabra', quien, exp | gesto | ir: [x, z] | camina | giro}] -> ocurren cuando la voz dice esa palabra.
+   planos: automaticos (corte cada ~3 s pegado a una palabra, general / medio / primer, camara siempre en movimiento);
+           para fijarlos: planos: [{plano, mov, foco: 'nombre', en: 'palabra'}]. giro: true = ultimo plano en la cara. */
+const ANA = { ficha: 'HERO', x: .3, z: .6, o: { exp: 'aburrido' } };
 VE.proyecto({
   estilo: 'DARK',
   subtitulos: %s,                                           // una palabra cada vez; clave: ['palabra'] la pinta en amarillo (solo el giro)
   escenas: [
-    (esc, t, ctx) => {                                      // 1. gancho (0-3 s): plano cercano y empuje
-      VE.cur.lugar(esc, 'oficina', t, { plano: 'primer', mov: { tipo: 'empuje', k: ctx.p },
-        personajes: [{ x: .3, z: .6, o: P.bicho(P.HERO, { exp: 'sorpresa', habla: ctx.voz(ctx.tg) }) }] });
-    },
-    (esc, t, ctx) => {                                      // 2. desarrollo: plano general con paneo
-      VE.cur.lugar(esc, 'saloon', t, { plano: 'general', mov: { tipo: 'paneo', k: ctx.p } });
-    },
+    (esc, t, ctx) => VE.cur.escena(esc, t, ctx, {           // 1. gancho (0-3 s): arranca en la cara
+      lugar: 'oficina', personajes: { ana: ANA }, habla: 'ana',
+      acciones: [{ en: 'secreto', quien: 'ana', exp: 'sorpresa', gesto: 'manos_cabeza' }] }),
+    (esc, t, ctx) => VE.cur.escena(esc, t, ctx, {           // 2. desarrollo
+      lugar: 'saloon', personajes: { ana: { ficha: 'HERO', x: -.4, z: -2.2, o: { sombrero: 'vaquero' } }, jefe: { ficha: 'JEFE', x: .8, z: -3.2, o: { sombrero: 'vaqueroN' } } },
+      acciones: [{ en: 'oeste', quien: 'jefe', gesto: 'senala' }] }),
     (esc, t, ctx) => {                                      // 3. giro + cierre: «Asi que...» y letrero SIGUE A @randonautico
-      VE.cur.lugar(esc, 'premios', t, { plano: 'medio', mov: { tipo: 'alejar', k: ctx.p } });
+      VE.cur.escena(esc, t, ctx, { lugar: 'premios', personajes: { ana: { ficha: 'HERO', x: .2, z: -.8 } }, giro: true,
+        acciones: [{ en: 'premio', quien: 'ana', exp: 'carcajada', gesto: 'brazos_arriba' }] });
       VE.ed.cierre(esc, t, ctx.dur - 2.2, { captura: VE.ed.captura(esc, 'cierre') });
     },
   ],
