@@ -110,6 +110,7 @@ node kit-animaciones-3d/bin/sdf.cjs sabana salida/sabana.mp4 --seg 10 --letrero 
 | `bin/` | `estilo.cjs`, `sdf.cjs` y `comun.cjs` (letrero, audio, ffmpeg) |
 | `claude/skills/animaciones-3d/SKILL.md` | Instrucciones para Claude: preguntar el tipo, generar y adaptar al tema |
 | `CLAUDE_BLOQUE.md` | Bloque de reglas que el instalador añade a `CLAUDE.md` |
+| `blender_mpfb/` | CGI realista con personas en Blender Cycles (MPFB + MakeHuman CC0): bebés, adultos, decorados y render por tramos; ver su README |
 
 Notas:
 - Las demos son ejemplos: para cada vídeo se escribe una escena propia con las técnicas del estilo. Cómo hacerlo está en la skill.
