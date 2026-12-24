@@ -193,6 +193,7 @@ function sdCabina(x, y, z, S) {
   if (cc != null && bb(x, y, z, [-0.15, 0.0, 0.6, 0.15, 1.0, 1.32]) < d) { const r = sdClima(x, y, z, S); if (r.d < d && x > cc - 1e-4) { d = r.d; K.id = r.id; } }
   // --- volante y columna
   { const v = sub(q, VOL.c), a = [dot(v, VOL.e1), dot(v, VOL.e2), dot(v, VOL.n)];
+    if (S && S.giroVolante) { const gv = S.giroVolante, cg = Math.cos(gv), sg = Math.sin(gv), a0 = a[0] * cg - a[1] * sg; a[1] = a[0] * sg + a[1] * cg; a[0] = a0; }   // volante girado (rad, + = a la izquierda)
     if (Math.hypot(a[0], a[1], a[2] - 0.12) < 0.32 + d) {
       const rr = Math.hypot(a[0], a[1]), aro = Math.hypot(rr - VOL.R, a[2] * 1.1) - VOL.r; if (aro < d) { d = aro; K.id = 8; }
       let ce = rbox(a[0], a[1], a[2] + 0.012, 0.075, 0.065, 0.03, 0.026); for (const ang of [0, Math.PI, -Math.PI / 2]) { const c = Math.cos(-ang), s = Math.sin(-ang), s0 = a[0] * c - a[1] * s, s1 = a[0] * s + a[1] * c; ce = Math.min(ce, rbox(s0 - 0.13, s1, a[2] + 0.004, 0.06, 0.02, 0.009, 0.008)); }
