@@ -3,7 +3,7 @@
    node render.cjs --stills 1:2.0,2:2.0,7:1.5,11:2.0 --salida DIR [--w 720] [--ss 1.5]     fotogramas sueltos (PNG) + tabla de tiempos
    node render.cjs --plano N --fotogramas DIR [--max-min 8] [--ss 1.5] [--calidad Q.json] fotogramas del clip N (reanudable: relanzar sigue)
    node render.cjs --plano N --tramos DIR --clip pNN.mp4                                 un MP4 por segundo (reanudable) + concat -c copy
-   node render.cjs --comprobar                                                           comprobación por fotograma (ocupantes dentro, partículas sin cruzar el cristal)
+   node render.cjs --comprobar                                                           comprobación por fotograma (ruedas en el suelo, sin carrocerías, objetos ni siluetas cruzados)
    Calidad: Q.json { "1": {"ss": 2}, "4": {"ss": 1.25, "fps": 15}, ... }  (por plano; por defecto --ss y --fps).
    Un plano con fps menor que --fps se renderiza a esos fps y --tramos lo interpola (minterpolate) a --fps en una sola pasada. */
 const { Worker, isMainThread, parentPort } = require('worker_threads');

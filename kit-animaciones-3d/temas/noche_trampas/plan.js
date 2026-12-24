@@ -25,11 +25,11 @@ const ARB_OJOS = O.arbusto({ x: 6.9, z: Z.arb, r: 0.95, alto: 1.05, sem: 3 }), O
 const parpadeo = t => fract(t / 0.7) < 0.5 ? 1 : 0;
 // paisaje: matas y árboles en los campos a ambos lados (deterministas), solo los cercanos al plano
 const PAIS = (() => { const L = []; for (let z = 150; z < 900; z += 7) for (const s of [-1, 1]) { const r = h1(z * 0.37 + s * 5.1); if (r < 0.35) continue;
-    if (s > 0 && z > 590 && z < 800) continue; if (s < 0 && Math.abs(z - Z.cruce) < 9) continue; if (s > 0 && Math.abs(z - Z.arb) < 4) continue; if (s > 0 && z > 505 && z < 532) continue;
+    if (s > 0 && z > 590 && z < 800) continue; if (s < 0 && Math.abs(z - Z.cruce) < 9) continue; if (s > 0 && Math.abs(z - Z.arb) < 4) continue; if (s > 0 && z > 505 && z < 532) continue; if (s < 0 && Math.abs(z - 450) < 9) continue;
     const x = s * (6.6 + 6 * h1(z * 1.3 + s)), zz = z + 5 * h1(z * 2.1 - s); if (r > 0.86) L.push(O.arbol({ x: s * (9 + 8 * h1(z)), z: zz, alto: 5 + 3 * h1(z * 3), sem: z }));
     else L.push(O.arbusto({ x, z: zz, r: 0.6 + 0.7 * h1(z * 4 + s), alto: 0.6 + 0.7 * h1(z * 5 + s), sem: z + s })); }
   for (const [x, z] of [[-8, 446], [-11.5, 449], [-9.5, 458], [-12.5, 461], [-7.6, 463]]) L.push(O.arbol({ x, z, alto: 6 + 2 * h1(z), sem: z * 1.7 }));   // bosquete donde se esconde el coche
-  L.push(O.arbusto({ x: -6.6, z: 451.5, r: 1.1, alto: 1.2, sem: 9 }), O.arbusto({ x: -6.9, z: 455.5, r: 1.0, alto: 1.0, sem: 11 }));
+  L.push(O.arbusto({ x: -5.3, z: 451.8, r: 1.0, alto: 1.1, sem: 9 }), O.arbusto({ x: -5.6, z: 455.6, r: 0.9, alto: 1.0, sem: 11 }));
   return L; })();
 const paisaje = (pos, mira, R = 90) => { const dz = mira[2] - pos[2], zc = pos[2] + Math.max(-20, Math.min(dz, 60)); return PAIS.filter(o => { const c = o.p; return Math.abs(c[2] - zc) < R && Math.abs(c[2] - pos[2]) < R + 20; }); };
 // ------------------------------------------------------------------ coches
@@ -149,7 +149,7 @@ function plano(n, tau) {
     Object.assign(P, { pos: [mix(3.0, 3.2, k), mix(1.3, 1.35, k), mix(Z.berl - 6.2, Z.berl - 5.6, k)], mira: [6.9, 1.15, Z.berl + 0.3], fov: 38, coches: [c, BERL_APAG()], expo: 3.2, vista: 200 }); }
   else if (n === 11) {   // tu coche con los intermitentes, casi parado; las dos siluetas se acercan a la ventanilla
     const ts = 6.0 + tau, s = S9.en(ts), on = parpadeo(tau), c = heroe(s, { t: ts, E: { intermit: { izq: on, der: on } } }), u = sm(0.2, 3.2, tau), win = W(c, [1.3, 0, 0.1]);
-    const F1 = O.senas({ x: mix(4.6, win[0] + 0.25, u), z: mix(Z.senas, win[2] + 0.6, u), yaw: -Math.PI / 2 - 0.4, t: tau, agita: 1 - u, anda: 0.7, fase: tau * 6 }), F2 = SI.figura({ x: mix(6.9, win[0] + 0.55, u), z: mix(Z.berl - 1.5, win[2] - 0.7, u), yaw: -Math.PI / 2 - 0.9, anda: 0.8, fase: tau * 6 + 1.5, t: tau });
+    const F1 = O.senas({ x: mix(4.6, win[0] + 0.25, u), z: mix(Z.senas, win[2] + 0.6, u), yaw: -Math.PI / 2 - 0.4, t: tau, agita: 1 - u, anda: 0.7, fase: tau * 6 }), F2 = SI.figura({ x: mix(7.6, win[0] + 0.55, u), z: mix(Z.berl - 3.0, win[2] - 0.7, u), yaw: -Math.PI / 2 - 0.9, anda: 0.8, fase: tau * 6 + 1.5, t: tau });
     P.personas = [F1, F2]; conLinterna(P, F1, W(c, [0.3, 1.1, 0.2]), 0.8);
     Object.assign(P, { pos: [mix(-2.6, -2.2, k), mix(2.7, 2.5, k), mix(s.z - 6.5, s.z - 5.8, k)], mira: [3.6, 0.8, s.z + 4.2], fov: 54, coches: [c, BERL_APAG()], expo: 3.0 }); }
   else if (n === 12) {   // corte seco: las siluetas quietas, esperando en el arcén (tus faros las recortan)
@@ -202,7 +202,7 @@ function plano(n, tau) {
     Object.assign(P, { pos: W(c, cam), mira: W(c, add(esp, [0.05, -0.13, 0.5])), fov: 42, coches: [c, b], apertura: 0.6, foco: len(sub(cam, esp)), blurZ: 0.5, expo: 3.2,
       halosExtra: [-1, 1].map(sg => ({ p: W(c, [sg * 0.03, 1.268, 0.4]), c: [1, 0.96, 0.9], i: ki, r: 0.035, corona: 3, tol: 0.1 })) }); }
   else if (n === 18) {   // el cruce: no tomas el desvío «a casa» (izquierda, a oscuras); giras hacia la gasolinera; los faros de detrás pasan de largo
-    const ts = T18 + tau, s = HU.en(ts), on = parpadeo(ts), c = heroe(s.H, { t: ts, E: { intermit: { der: s.H.z > Z.cruce + 4 ? on : 0 } } }), b = berlina(s.B, { fuertes: true });
+    const ts = T18 + tau, s = HU.en(ts), on = parpadeo(ts), c = heroe(s.H, { t: ts, E: { intermit: { der: s.H.z > Z.cruce + 4 ? on : 0 } } }), b = berlina(Object.assign({}, s.B, { x: s.B.x - 0.6 * sm(0.5, 2.5, tau) }), { fuertes: true });
     Object.assign(P, { pos: [mix(-13, -11, k), mix(10.5, 9.5, k), mix(598, 603, k)], mira: [mix(3, 5, k), 0, mix(626, 630, k)], fov: 50, coches: [c, b], vista: 400, expo: 2.8 }); }
   else if (n === 19) {   // interior en penumbra, tu cara: los párpados pesan cada vez más
     const z = 250 + 22.2 * tau, ojos = mix(0.25, 0.7, sm(0, 2.8, tau)) + 0.3 * Math.max(0, Math.sin(Math.PI * cl((tau - 1.2) / 0.5))) + 0.35 * Math.max(0, Math.sin(Math.PI * cl((tau - 2.6) / 0.9)));
