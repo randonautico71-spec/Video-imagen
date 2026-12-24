@@ -35,7 +35,7 @@ const paisaje = (pos, mira, R = 90) => { const dz = mira[2] - pos[2], zc = pos[2
 // ------------------------------------------------------------------ coches
 const apoyo = (RU, pitch, alt) => RU.map(([wx, wz]) => wz * Math.sin(pitch || 0) - (alt || 0));
 function heroe(s, op = {}) {
-  const t = op.t || 0, ocup = op.sinConductor ? [] : [CD.conductor(Object.assign({ ojos: 0, cabeceo: 0.03 }, op.cond || {}))];
+  const t = op.t || 0, ocup = op.sinConductor ? [] : [CD.conductor(Object.assign({ ojos: 0, cabeceo: 0.03, abrigo: [0.13, 0.16, 0.24], camisa: [0.13, 0.16, 0.24] }, op.cond || {}))];
   const S = Object.assign({ ocupantes: ocup, t, boton: {}, pulsa: {}, luzSalp: 0.3, encendido: 1 }, op.S || {}), g = s.giro == null ? s.z / 0.315 : s.giro;
   return { tipo: 'abierto', heroe: true, farosFuertes: !!op.largas, x: s.x == null ? F.XC : s.x, z: s.z, yaw: s.yaw || 0, roll: 0, pitch: s.pitch || 0, alt: s.alt || 0, color: ROJO, S, luces: op.luces,
     E: Object.assign({ giro: [g, g, g, g], w: [0, 0, 0, 0].map(() => (s.v || 0) / 0.315), dir: s.dir || 0, comp: apoyo(RUEDAS_H, s.pitch, s.alt), freno: s.freno || 0, cruce: op.luces === false ? 0 : 1, intermit: {}, toqueTras: 0, ventanilla: 0, puertaI: 0 }, op.E || {}) }; }
@@ -86,7 +86,7 @@ const PLANOS = {
   21: { dur: 2.4, m0: 0.0, ini: 47.0, nombre: 'mismo_neumatico_coche_apagado', claves: {} },
 };
 for (const k in PLANOS) PLANOS[k].total = +(PLANOS[k].m0 + PLANOS[k].dur + 1.5).toFixed(2);
-const T1 = 1.3, T2 = 1.15, T3 = FR.ev.tFrena - 0.6 - 0.5, T4 = 2.5;   // tiempo de simulación = τ + Tn
+const T1 = 1.3, T2 = 2.6, T3 = FR.ev.tFrena - 0.6 - 0.5, T4 = 2.5;   // tiempo de simulación = τ + Tn
 PLANOS[1].claves.frena = +(FR.ev.tFrena - T1).toFixed(2); PLANOS[3].claves.frena = +(FR.ev.tFrena - T3).toFixed(2); PLANOS[4].claves.para = +(FR.ev.tPara - T4).toFixed(2); PLANOS[4].claves.frenada = +Math.max(0, FR.ev.tFrena - T4).toFixed(2);
 // P9–P12, P14: perfiles de marcha en el tramo de las señas
 const S9 = F.perfil({ z0: 462, v0: 9, vObj: (t, z) => z < 496 ? 7 : Math.max(0, Math.sqrt(Math.max(0, 2 * 2.2 * (507.3 - z)))), dur: 14 });          // te acercas despacio y paras junto a las señas
@@ -115,7 +115,7 @@ function plano(n, tau) {
     P.objetos = [...fijos]; }
   else if (n === 2) {   // desde el asiento de atrás, en penumbra: el neumático crece en el parabrisas
     const ts = T2 + tau, s = frA(ts), c = heroe(s, { t: ts, S: { luzSalp: 0.35 } });
-    Object.assign(P, { pos: W(c, [mix(0.12, 0.1, k), 1.3, -0.95]), mira: W(c, [-0.12, 0.92, 12]), fov: 50, coches: [c], apertura: 0.35, foco: 6, blurZ: 0.5, expo: 3.2 }); P.objetos = [...fijos]; }
+    Object.assign(P, { pos: W(c, [mix(0.02, 0.0, k), 1.2, -0.62]), mira: W(c, [-0.1, 0.7, 10]), fov: 56, coches: [c], apertura: 0.35, foco: 6, blurZ: 0.5, expo: 3.2 }); P.objetos = [...fijos]; }
   else if (n === 3) {   // la mano en el volante: un tirón hacia el lado (tentación de esquivar) y vuelve recto; frenas
     const ts = T3 + tau, s = frA(ts), gv = 0.28 * Math.sin(Math.PI * sm(0.45, 1.25, a)) * (1 - sm(0.9, 1.3, a) * 0) , cond = { manos: manosVolante(gv), cabeceo: 0.03 + 0.04 * sm(0, 0.3, s.pitch) };
     const c = heroe(s, { t: ts, cond, S: { luzSalp: 0.5, giroVolante: gv } }), V = CB.VOL;
@@ -126,7 +126,7 @@ function plano(n, tau) {
     Object.assign(P, { pos: [mix(3.4, 2.6, k), mix(17, 15, k), zc - 2.5], mira: [F.XC, 0, zc + 0.6], arriba: [0, 0, 1], fov: 52, coches: [c], vista: 200, expo: 3.2 }); P.objetos = [...fijos]; }
   else if (n === 5) {   // bajo y detrás de tu coche parado: más allá del neumático, una caja y una rama en la calzada
     const s = frA(FR.ev.tPara + 1 + tau), c = heroe(s, { t: tau });
-    Object.assign(P, { pos: [mix(3.05, 2.9, k), mix(0.72, 0.78, k), s.z - mix(4.2, 3.4, k)], mira: [1.7, 0.2, Z.caja + 2], fov: 36, coches: [c], blurZ: 0.6, expo: 3.2 }); P.objetos = [...fijos]; }
+    Object.assign(P, { pos: [mix(3.5, 3.3, k), mix(1.05, 1.1, k), s.z - mix(7.5, 6.6, k)], mira: [1.7, 0.2, Z.caja + 1], fov: 30, coches: [c], blurZ: 0.6, expo: 3.2 }); P.objetos = [...fijos]; }
   else if (n === 6) {   // zoom lento hacia el arbusto del arcén: dos puntos de luz devuelven el brillo de tus faros
     const s = frA(FR.ev.tPara + 3 + tau), c = heroe(s, { t: tau });
     Object.assign(P, { pos: [2.4, 1.25, s.z + 1.4], mira: [ARB_OJOS.p[0] - 0.6, 0.58, Z.arb], fov: mix(26, 13, k), coches: [c], expo: 3.2, vista: 200 }); P.objetos = [...fijos];
@@ -177,7 +177,7 @@ function plano(n, tau) {
   else if (n === 14) {   // pasas de largo a 45 km/h con la ventanilla subida; la silueta de la linterna se queda atrás
     const ts = T14 + tau, s = S14.en(ts), c = heroe(s, { t: ts });
     const Fs = O.senas({ x: 4.6, z: Z.senas, yaw: Math.PI + 0.25 + 0.9 * sm(1.0, 2.2, tau), t: tau, agita: 1 - 0.6 * sm(1.2, 2.5, tau) }); P.personas = [Fs]; conLinterna(P, Fs, W(c, [0, 1.0, 0]));
-    Object.assign(P, { pos: [mix(5.2, 5.0, k), mix(0.75, 0.8, k), mix(Z.senas + 9, Z.senas + 8.2, k)], mira: [mix(2.5, 2.2, k), 0.9, mix(Z.senas - 12, Z.senas + 30, ease(cl((tau - 0.6) / 1.6)))], fov: 50, coches: [c, BERL_APAG()], expo: 2.9, blurZ: 0.6 }); }
+    Object.assign(P, { pos: [mix(4.5, 4.4, k), mix(0.95, 1.0, k), mix(Z.senas + 7, Z.senas + 6.4, k)], mira: [mix(2.5, 2.2, k), 0.9, mix(Z.senas - 12, Z.senas + 30, ease(cl((tau - 0.6) / 1.6)))], fov: 50, coches: [c, BERL_APAG()], expo: 2.9, blurZ: 0.6 }); }
   else if (n === 15) {   // general: a lo lejos, la gasolinera iluminada; tu coche va hacia ella
     const ts = 25.6 + tau, s = HU.en(ts), c = heroe(s.H, { t: ts });
     Object.assign(P, { pos: [mix(-1.6, -1.0, k), mix(6.5, 5.6, k), s.H.z - mix(15, 12, k)], mira: [6, 0, s.H.z + 70], fov: 46, coches: [c], vista: 600, expo: 3.0 }); }
