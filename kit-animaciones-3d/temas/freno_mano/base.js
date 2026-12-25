@@ -110,6 +110,11 @@ export function aRayos(o, col, i, p) { const ms = []; o.traverse(m => { if (m.is
   for (const m of ms) { m.material = MAT.rayos(col, i, p); m.castShadow = m.receiveShadow = false; m.renderOrder = 3;
     const d = new THREE.Mesh(m.geometry, SOLO_PROF); d.userData.prof = true; d.renderOrder = 1; m.add(d); }
   return o; }
+// alterna un objeto entre su aspecto normal y rayos X (sin perder el original): devuelve fija(true|false)
+export function conmutable(o, col, i, p) { const ms = []; o.traverse(m => { if (m.isMesh && !m.userData.prof) ms.push(m); });
+  const rx = MAT.rayos(col, i, p), pre = ms.map(m => { const d = new THREE.Mesh(m.geometry, SOLO_PROF); d.userData.prof = true; d.renderOrder = 1; d.visible = false; m.add(d); return d; });
+  const orig = ms.map(m => [m.material, m.castShadow, m.renderOrder]);
+  return (on) => ms.forEach((m, k) => { m.material = on ? rx : orig[k][0]; m.castShadow = on ? false : orig[k][1]; m.renderOrder = on ? 3 : orig[k][2]; pre[k].visible = on; }); }
 export function sombras(o, cast = true, rec = true) { o.traverse(m => { if (m.isMesh) { m.castShadow = cast; m.receiveShadow = rec; } }); return o; }
 
 // polvo en suspensión iluminado (Points deterministas que derivan con t)

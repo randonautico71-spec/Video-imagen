@@ -38,7 +38,7 @@ export function palanca() {
   sombras(raiz);
   const fijaAngulo = (a) => { brazo.rotation.x = -a; fuelle.rotation.x = -a * 0.45 + 0.05; fuelle.scale.y = 1 + 0.25 * (a - PAL.reposo); };
   fijaAngulo(PAL.reposo);
-  return { raiz, brazo, fijaAngulo, fijaBoton, boton, emp };
+  return { raiz, brazo, fijaAngulo, fijaBoton, boton, emp, fuelle };
 }
 
 // ---------------------------------------------------------------- consola central, asientos, salpicadero, puertas
@@ -86,7 +86,7 @@ export function habitaculo(op = {}) {
   // ventanillas: cristal tintado finísimo (deja pasar la luz de la farola: no arroja sombra)
   for (const s of [-1, 1]) { const v = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.42), MAT.cristal()); v.position.set(s * 0.745, 1.02, -0.15); v.rotation.y = s * Math.PI / 2; v.castShadow = false; g.add(v); }
   sombras(g); g.traverse(o => { if (o.isMesh && o.material === MAT.cristal()) o.castShadow = false; });
-  return { grupo: g, consola: cons };
+  return { grupo: g, consola: cons, tapa };
 }
 
 // ---------------------------------------------------------------- mano derecha y antebrazo (huesos simples: 3 falanges por dedo)

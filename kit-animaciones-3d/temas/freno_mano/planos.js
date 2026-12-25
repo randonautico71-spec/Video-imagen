@@ -1,7 +1,7 @@
 // FRENO DE MANO · los 13 planos (clips independientes). Cada plano: duración nominal, margen inicial (m0), claves y crear(ctx)
 // que monta su escena y devuelve { cam, actualizar(tau) }. tau = segundos desde el fotograma 0 del clip (reloj fijo).
 // total del clip = m0 + dur + 1,5 s de margen final.
-import { THREE, MAT, TEX, caja, sombras, polvo, mix, sm, cl, rng, aRayos } from './base.js';
+import { THREE, MAT, TEX, caja, sombras, polvo, mix, sm, cl, rng, aRayos, conmutable } from './base.js';
 import { PAL, palanca, habitaculo, mano, antebrazo, anguloClic, mecanismo, MEC } from './interior.js';
 import { COCHE, carroceria, bajos, cable, frenoTrasero } from './coche.js';
 import { taller, cuesta } from './lugares.js';
@@ -143,10 +143,17 @@ PLANOS[11].crear = ({ scene, rnd }) => {
   const coche = carroceria({ color: 0x8b929b, faros: 0.6, pilotos: 0.4 }); scene.add(coche.grupo);
   rnd.entornoEscena(scene, 0.9);   // reflejos del propio taller (neones) horneados una vez
   const p = polvo(300, [-3, 0.2, -3, 3, 3.8, 3], 31, 0.012, 0xe8f0ff, 0.25); scene.add(p);
+  // corte al freno trasero gastado (rayos X), montado lejos del taller
+  const CORTE = 2.6, Fg = new THREE.Group(); Fg.position.set(60, 0, 0); scene.add(Fg);
+  const fondoF = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 8), new THREE.MeshBasicMaterial({ color: 0x030812, side: THREE.BackSide })); Fg.add(fondoF);
+  const F = frenoRayos(Fg, { gasto: 0.92 }); luzFreno(scene, Fg.position); Fg.updateMatrixWorld(true); const c0 = F.centro();
   const cam = camara(50);
   const actualizar = (tau) => {
     const h = 1.25 * sm(PLANOS[11].m0, PLANOS[11].m0 + 3.6, tau); T.fijaAltura(h); coche.grupo.position.y = h; p.userData.t(tau);
-    const c = sm(0, PLANOS[11].total, tau); cam.position.set(mix(-3.6, -3.3, c), mix(0.8, 1.25, c), mix(-6.4, -6.0, c)); cam.lookAt(0.0, mix(0.8, 1.6, c), -0.4);
+    if (tau < CORTE) { cam.fov = 50; cam.updateProjectionMatrix(); const c = sm(0, CORTE, tau); cam.position.set(mix(-3.6, -3.3, c), mix(0.8, 1.15, c), mix(-6.4, -6.1, c)); cam.lookAt(0.0, mix(0.8, 1.4, c), -0.4); return; }
+    const c = sm(CORTE, PLANOS[11].total, tau); F.fija(0.0055, 0.92, 0.6 + 0.4 * Math.sin(tau * 6) ** 2);
+    cam.fov = 28; cam.updateProjectionMatrix(); const dir = c0.clone().sub(Fg.position).normalize();
+    cam.position.copy(c0).addScaledVector(dir, mix(0.32, 0.27, c)).add(V(mix(0.12, 0.09, c), 0, 0)); cam.lookAt(c0.x - 0.01, c0.y, c0.z);
   };
   return { cam, actualizar };
 };
@@ -158,20 +165,31 @@ PLANOS[12].crear = ({ scene, rnd }) => {
   const cocheG = new THREE.Group(); cocheG.position.set(2.45, 0, 0.6); Q.inclinado.add(cocheG);
   const hab = new THREE.Group(); hab.position.copy(COCHE.habitaculo); cocheG.add(hab);
   const I = interiorBase(scene, { padre: hab });
+  // mecanismo dentro de la consola: al sexto clic la consola se vuelve rayos X y el sexto diente se enciende en ámbar
+  const M = mecanismo(); I.pal.raiz.add(M.fijo); I.pal.brazo.add(M.movil);
+  const rx = [conmutable(I.hab.consola, 0x2f7fb8, 0.6, 2.2), conmutable(I.hab.tapa, 0x2f7fb8, 0.6, 2.2), conmutable(I.pal.fuelle, 0x8fdcff, 0.8, 2.0), conmutable(I.pal.brazo.children[0], 0x8fdcff, 0.8, 2.0)];
+  // apertura: 0,8 s del exterior con la berlina aparcada en la cuesta
+  const ext = carroceria({ color: 0x8b929b, faros: 0, pilotos: 0.25 }); cocheG.add(ext.grupo); const EXT = 0.8;
   // luz de la farola de delante que entra por el parabrisas y la ventanilla (en el marco del coche)
   const L = new THREE.SpotLight(0xffa651, 26, 9, 0.42, 0.55, 1.4); L.position.set(2.6, 2.7, 0.6); L.target.position.set(0, 0.45, 0.1); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -0.0003; L.shadow.normalBias = 0.002; L.shadow.radius = 6; hab.add(L, L.target);
   const luna = new THREE.DirectionalLight(0x8aa0d0, 0.2); luna.position.set(-2, 3, -1); hab.add(luna);
   const p = polvo(200, [-0.35, 0.45, -0.3, 0.45, 1.1, 0.5], 12, 0.003, 0xffd2a0, 0.4); hab.add(p);
   const cam = camara(56), tmp = new THREE.Vector3(), up = new THREE.Vector3();
   const actualizar = (tau) => {
-    const k = sm(0.6, 3.6, tau), a = mix(PAL.reposo, anguloClic(6) + 0.002, k);   // sube hasta el clic 6 (uno más que el de siempre)
+    const k = sm(0.9, 3.6, tau), a = mix(PAL.reposo, anguloClic(6) + 0.002, k);   // sube hasta el clic 6 (uno más que el de siempre)
     I.fijar(a, { construir: [1, 'boton', 0] }); p.userData.t(tau);
+    const { n } = M.fija(a, 0), sexto = n >= 6; rx.forEach(f => f(sexto && tau < PLANOS[12].total - 0.3));
+    M.dientes.forEach((d, j) => { const on = j < Math.min(n, 6); d.material.emissive.setHex(j === 5 ? 0xff9a1a : 0x00e5ff); d.material.emissiveIntensity = on && sexto ? (j === 5 ? 3.0 : 1.0) : 0; });
+    const fuera = tau < EXT; ext.grupo.visible = fuera; hab.visible = !fuera;
+    if (fuera) { cam.up.set(0, 1, 0); cam.position.set(-2.4, 1.4, 7.2); cam.lookAt(2.2, 0.9, 0.0); return; }
     // cámara del plano 1, algo más abierta y más alta para que se vea la calle en pendiente por el parabrisas
     const c = sm(0, PLANOS[12].total, tau);
     hab.updateMatrixWorld(true);
     tmp.set(mix(-0.4, -0.36, c), mix(0.95, 0.92, c), mix(0.48, 0.42, c)); hab.localToWorld(tmp); cam.position.copy(tmp);
     up.set(0, 1, 0).transformDirection(hab.matrixWorld); cam.up.copy(up);
-    tmp.set(mix(0.4, 0.38, c), mix(0.66, 0.64, c), mix(-0.25, -0.2, c)); hab.localToWorld(tmp); cam.lookAt(tmp);
+    // al sexto clic la cámara se acerca a la consola (rayos X) para ver el diente ámbar
+    const z6 = sm(3.45, 4.1, tau); tmp.set(mix(mix(-0.4, -0.36, c), 0.15, z6), mix(mix(0.95, 0.92, c), 0.52, z6), mix(mix(0.48, 0.42, c), 0.07, z6)); hab.localToWorld(tmp); cam.position.copy(tmp);
+    tmp.set(mix(mix(0.4, 0.38, c), 0.0, z6), mix(mix(0.66, 0.64, c), 0.512, z6), mix(mix(-0.25, -0.2, c), 0.03, z6)); hab.localToWorld(tmp); cam.lookAt(tmp);
   };
   return { cam, actualizar };
 };
@@ -187,6 +205,166 @@ PLANOS[13].crear = ({ scene, rnd }) => {
     cam.position.set(mix(-2.6, -2.9, c), mix(1.3, 4.2, c), mix(6.8, 7.4, c)); cam.lookAt(mix(2.0, 2.3, c), mix(0.9, 0.6, c), mix(0.2, -0.6, c));
   };
   return { cam, actualizar };
+};
+
+// ================================================================ planos de la animática
+// manual de instrucciones abierto: páginas con renglones grises (sin texto legible) y el pictograma «sube sin tocar el botón»
+function texturaPagina(pict) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 720; const g = c.getContext('2d');
+  g.fillStyle = '#ece6d8'; g.fillRect(0, 0, 512, 720);
+  g.fillStyle = '#9a958c'; for (let y = 60; y < 700; y += 26) { if (pict && y > 230 && y < 560) continue; const w = 300 + ((y * 37) % 120); g.fillRect(50, y, w, 7); }
+  if (pict) {   // recuadro con el pictograma: palanca, mano estilizada, flecha hacia arriba y el botón tachado
+    g.strokeStyle = '#2a2a2a'; g.lineWidth = 6; g.strokeRect(70, 240, 372, 300);
+    g.save(); g.translate(150, 470); g.rotate(-0.5); g.fillStyle = '#2a2a2a'; g.fillRect(0, -16, 230, 32); g.restore();
+    g.fillStyle = '#2a2a2a'; g.beginPath(); g.ellipse(250, 405, 55, 34, -0.5, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#1c7fd6'; g.lineWidth = 12; g.beginPath(); g.moveTo(380, 470); g.lineTo(380, 300); g.stroke();
+    g.fillStyle = '#1c7fd6'; g.beginPath(); g.moveTo(350, 310); g.lineTo(410, 310); g.lineTo(380, 262); g.fill();
+    g.strokeStyle = '#d23a2a'; g.lineWidth = 8; g.beginPath(); g.arc(352, 352, 26, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.moveTo(334, 334); g.lineTo(370, 370); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function manual() {
+  const g = new THREE.Group(), papel = (pict) => new THREE.MeshStandardMaterial({ map: texturaPagina(pict), roughness: 0.85, emissive: 0xffffff, emissiveMap: texturaPagina(pict), emissiveIntensity: 0 });
+  const izq = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.004, 0.21), papel(false)), der = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.004, 0.21), papel(true));
+  const hojaI = new THREE.Group(), hojaD = new THREE.Group(); izq.position.x = -0.075; der.position.x = 0.075; hojaI.add(izq); hojaD.add(der); g.add(hojaI, hojaD);
+  const tapa = caja(0.155, 0.006, 0.215, 0.003, MAT.plastico(0x1f3a5c, 0.6)); tapa.position.x = -0.077; const tapaG = new THREE.Group(); tapaG.add(tapa); tapaG.position.y = 0.004; g.add(tapaG);
+  const lomo = caja(0.012, 0.012, 0.215, 0.004, MAT.plastico(0x1f3a5c, 0.6)); lomo.position.y = -0.004; g.add(lomo);
+  sombras(g);
+  const fija = (abre, luz) => { hojaI.rotation.z = mix(-Math.PI + 0.02, 0.06, abre); tapaG.rotation.z = hojaI.rotation.z; hojaD.rotation.z = -0.06; der.material.emissiveIntensity = 0.0 + luz * 0.12; };
+  return { grupo: g, fija };
+}
+
+// ---------------------------------------------------------------- P2 · el pulgar aprieta y suelta el botón dos veces; corte al manual abierto en el asiento del copiloto
+PLANOS[2].crear = ({ scene, rnd }) => {
+  nocheFuera(scene); rnd.entorno(scene, 0.12); farolaVentanilla(scene);
+  const I = interiorBase(scene), cam = camara(30);
+  // el manual: en otro sitio del mundo (lejos), con su propia luz; la cámara salta a él en el corte
+  const Mg = new THREE.Group(); Mg.position.set(40, 0, 0); scene.add(Mg);
+  const asiento = caja(0.6, 0.12, 0.6, 0.05, MAT.cuero(0x111111, 3)); asiento.position.y = 0.36; Mg.add(asiento);
+  const man = manual(); man.grupo.position.set(0, 0.425, 0); man.grupo.rotation.y = 0.25; Mg.add(man.grupo);
+  const Lm = new THREE.SpotLight(0xffb066, 3.5, 4, 0.5, 0.6, 1.4); Lm.position.set(0.8, 1.5, 0.4); Lm.target.position.set(0, 0.42, 0); Lm.castShadow = true; Lm.shadow.mapSize.set(1024, 1024); Lm.shadow.radius = 4; Mg.add(Lm, Lm.target);
+  const CORTE = 1.75;
+  const actualizar = (tau) => {
+    // dos pulsaciones: 0,55–0,85 y 1,05–1,35 s
+    const pulsa = Math.max(sm(0.55, 0.65, tau) * (1 - sm(0.75, 0.85, tau)), sm(1.05, 1.15, tau) * (1 - sm(1.25, 1.35, tau)));
+    I.fijar(anguloClic(5), { construir: [1, 'boton', pulsa] }); I.pal.fijaBoton(pulsa);
+    if (tau < CORTE) { const c = sm(0, CORTE, tau); cam.fov = 30; cam.updateProjectionMatrix(); cam.position.set(mix(0.16, 0.13, c), mix(0.78, 0.76, c), mix(0.42, 0.37, c));
+      const b = new THREE.Vector3(0, 0, PAL.z1); I.pal.brazo.localToWorld(b); cam.lookAt(b); }
+    else { const c = sm(CORTE, PLANOS[2].total, tau); man.fija(sm(CORTE, CORTE + 0.6, tau), sm(2.3, 2.7, tau));
+      cam.fov = 40; cam.updateProjectionMatrix(); cam.position.set(40 + mix(0.1, 0.07, c), mix(1.0, 0.9, c), mix(0.3, 0.25, c)); cam.lookAt(40 + 0.04, 0.42, 0.0); }
+  };
+  return { cam, actualizar };
+};
+
+// ---------------------------------------------------------------- P4 · rayos X: el pulgar pulsa el botón, la varilla retira el trinquete y la palanca baja libre
+PLANOS[4].crear = ({ scene, rnd }) => {
+  const R = rayosConsola(scene, rnd, { pulgar: 'boton' }), cam = camara(30);
+  const actualizar = (tau) => {
+    const pulsa = sm(0.5, 0.9, tau) * (1 - sm(3.3, 3.6, tau)), baja = sm(1.1, 2.9, tau), a = mix(anguloClic(5) + 0.003, PAL.reposo, baja);
+    R.reset(); R.pasar(anguloClic(5) + 0.003, 0, -10);   // los 5 dientes de antes, encendidos
+    R.I.fijar(a, { construir: [1, 'boton', pulsa] }); R.I.pal.fijaBoton(pulsa); R.M.fija(a, pulsa);
+    R.M.dientes.forEach((d, k) => { d.material.emissiveIntensity = k < 5 ? mix(1.1, 0.25, baja) : 0; });
+    const c = sm(0, PLANOS[4].total, tau); cam.position.set(mix(0.3, 0.2, c), mix(0.56, 0.53, c), mix(0.11, 0.07, c)); cam.lookAt(0, mix(0.53, 0.52, c), mix(0.07, 0.045, c));
+  };
+  return { cam, actualizar, bloom: { s: 0.55, r: 0.5, u: 0.55 } };
+};
+
+// ---------------------------------------------------------------- P5 · dentro de la consola: 5 clics; cada diente se enciende en cian y suelta una onda de sonido que se deshace
+PLANOS[5].crear = ({ scene, rnd }) => {
+  scene.background = new THREE.Color(0x020306); rnd.entorno(scene, 0.25);
+  const pal = palanca(); scene.add(pal.raiz); pal.raiz.traverse(o => { if (o.isMesh) o.visible = false; });   // solo el mecanismo
+  const M = mecanismo(); pal.raiz.add(M.fijo); pal.brazo.add(M.movil);
+  const vr = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.012, 0.12), MAT.metal(0x55595f, 0.45)); vr.position.set(-0.008, 0.006, 0.1); pal.brazo.add(vr);
+  const L = new THREE.SpotLight(0xcfe6ff, 6, 2, 0.5, 0.7, 1.5); L.position.set(0.5, 0.9, 0.35); L.target.position.copy(PAL.pivote); scene.add(L, L.target);
+  const rim = new THREE.PointLight(0x2fb8ff, 0.8, 0.6, 1.5); rim.position.set(-0.1, 0.56, 0.12); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0x405070, 0x050505, 0.3));
+  // ondas: anillos que salen de la punta del trinquete en cada clic
+  const ondas = []; for (let k = 0; k < 5; k++) for (let j = 0; j < 3; j++) { const o = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 8, 64), new THREE.MeshBasicMaterial({ color: 0x7fe8ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); o.rotation.y = Math.PI / 2; o.position.x = 0.01; scene.add(o); ondas.push({ o, k, j }); }
+  const ang = (t) => mix(PAL.reposo, anguloClic(5) + 0.003, sm(0.5, 3.4, t));
+  const tClic = []; { let nAnt = 0; for (let t = 0; t < PLANOS[5].total; t += 1 / 120) { const f = (ang(t) - PAL.reposo) / M.paso, n = Math.floor(f + 1e-6); if (n > nAnt) { tClic.push(t); nAnt = n; } } }
+  const cam = camara(26);
+  const actualizar = (tau) => {
+    const a = ang(tau); pal.fijaAngulo(a); M.fija(a, 0);
+    M.dientes.forEach((d, k) => { const t0 = tClic[k]; d.material.emissiveIntensity = t0 === undefined || tau < t0 ? 0 : 1.2 + 3 * Math.exp(-(tau - t0) * 5); });
+    const punta = new THREE.Vector3(0, -MEC.r * Math.sin(MEC.desfase), MEC.r * Math.cos(MEC.desfase)); pal.brazo.localToWorld(punta);
+    for (const { o, k, j } of ondas) { const t0 = tClic[k], dt = t0 === undefined ? -1 : tau - t0 - j * 0.07; if (dt < 0 || dt > 0.9) { o.material.opacity = 0; continue; }
+      const r = 0.004 + dt * 0.03; o.scale.setScalar(r); o.position.set(0.012, punta.y, punta.z); o.material.opacity = 0.9 * (1 - dt / 0.9) * (1 - j * 0.25); }
+    const c = sm(0, PLANOS[5].total, tau); cam.position.set(mix(0.2, 0.15, c), mix(0.53, 0.52, c), mix(0.075, 0.06, c)); cam.lookAt(0, 0.518, 0.04);
+  };
+  return { cam, actualizar, bloom: { s: 0.7, r: 0.5, u: 0.4 } };
+};
+
+// ---------------------------------------------------------------- P7 · línea fantasma en el clic 5 (el tope de siempre); la palanca sube un poco más allá
+PLANOS[7].crear = ({ scene, rnd }) => {
+  nocheFuera(scene); rnd.entorno(scene, 0.12); farolaVentanilla(scene);
+  const I = interiorBase(scene), cam = camara(32);
+  const fant = palanca(); fant.fijaAngulo(anguloClic(5)); fant.fuelle.visible = false; scene.add(fant.raiz); aRayos(fant.raiz, 0xbfefff, 0.9, 1.6);
+  // la línea: una cinta fina de luz a lo largo de la palanca fantasma
+  const linea = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0016, 0.26), new THREE.MeshBasicMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+  linea.position.z = 0.14; linea.position.y = PAL.R * 1.15; fant.brazo.add(linea);
+  const p = polvo(220, [-0.35, 0.45, -0.3, 0.45, 1.1, 0.5], 13, 0.003, 0xffd2a0, 0.45); scene.add(p);
+  const actualizar = (tau) => {
+    const a = mix(PAL.reposo, anguloClic(7) + 0.002, sm(0.5, 3.0, tau));
+    I.fijar(a, { construir: [1, 'boton', 0] }); p.userData.t(tau);
+    linea.material.opacity = 0.5 + 0.4 * sm(2.0, 2.4, tau) * (1 - sm(2.4, 3.2, tau) * 0.5);
+    const c = sm(0, PLANOS[7].total, tau); cam.position.set(mix(0.62, 0.55, c), mix(0.74, 0.72, c), mix(0.3, 0.24, c)); cam.lookAt(0, mix(0.6, 0.62, c), 0.1);
+  };
+  return { cam, actualizar };
+};
+
+// ---------------------------------------------------------------- P8 · rayos X del cable: se estira, holgura ámbar en la curva; la palanca recorre más arco
+PLANOS[8].crear = ({ scene, rnd }) => {
+  const C = corteBajos(scene, rnd, { fondo: 0x030812, colFantasma: 0x4f9fe0, iFantasma: 0.7 });
+  const pal = palanca(); pal.raiz.position.add(COCHE.habitaculo); pal.fuelle.visible = false; scene.add(pal.raiz); aRayos(pal.raiz, 0x8fdcff, 1.0, 1.8);
+  const cam = camara(34);
+  const actualizar = (tau) => {
+    const k = sm(0.4, 2.6, tau); C.cab.fija(k, sm(0.2, 0.9, tau)); pal.fijaAngulo(mix(anguloClic(5), anguloClic(8), k));
+    const c = sm(0, PLANOS[8].total, tau); cam.position.set(mix(1.25, 1.1, c), mix(1.15, 1.0, c), mix(1.35, 1.2, c)); cam.lookAt(0, mix(0.4, 0.36, c), mix(0.3, 0.32, c));
+  };
+  return { cam, actualizar };
+};
+
+// ---------------------------------------------------------------- freno trasero en rayos X (P9 y corte de P11): pinza fantasma, disco y pastillas sólidas, hueco ámbar
+function frenoRayos(parent, op = {}) {
+  const f = frenoTrasero({ lado: 1, holgura: 0.008, gastoIn: op.gasto ?? 0 }); parent.add(f.grupo);
+  f.pinza.children.forEach(o => { if (o !== f.pastillas[0] && o !== f.pastillas[1]) aRayos(o, 0x8fdcff, 0.9, 1.8); });
+  const ambar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.04, 0.085), new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+  f.pinza.add(ambar);
+  const fija = (holgura, gasto, brillo = 1) => { f.fija(holgura, gasto, 0); ambar.scale.x = Math.max(0.0001, holgura); ambar.position.set(-(0.006 + holgura / 2), 0, 0); ambar.visible = holgura > 0.0004; ambar.material.opacity = 0.85 * brillo; };
+  const centro = () => { const v = new THREE.Vector3(); f.pinza.getWorldPosition(v); return v; };
+  return { f, fija, centro };
+}
+function luzFreno(scene, o) { const k = new THREE.DirectionalLight(0xdfefff, 2.2); k.position.set(o.x + 1, o.y + 2, o.z + 1); k.target.position.copy(o); scene.add(k, k.target); scene.add(new THREE.HemisphereLight(0x9fc4ff, 0x101820, 0.6)); }
+
+// ---------------------------------------------------------------- P9 · la pastilla no llega al disco hasta tarde: se acerca despacio por la holgura y por fin toca
+PLANOS[9].crear = ({ scene, rnd }) => {
+  scene.background = new THREE.Color(0x030812); rnd.entorno(scene, 0.5);
+  const F = frenoRayos(scene, { gasto: 0.6 }); luzFreno(scene, new THREE.Vector3(0, 0, 0));
+  const rej = new THREE.GridHelper(2, 40, 0x1b4a70, 0x0d2840); rej.rotation.z = Math.PI / 2; rej.position.set(-0.3, 0, 0); scene.add(rej);
+  F.f.grupo.updateMatrixWorld(true); const c0 = F.centro();
+  const cam = camara(28);
+  const actualizar = (tau) => {
+    const h = mix(0.009, 0, sm(0.4, 3.0, tau)); F.fija(h, 0.6);
+    const c = sm(0, PLANOS[9].total, tau), dir = c0.clone().normalize();   // desde fuera de la pinza, en su radio
+    cam.position.copy(c0).addScaledVector(dir, mix(0.34, 0.26, c)).add(V(mix(0.12, 0.09, c), 0, 0)); cam.lookAt(c0.x - 0.01, c0.y, c0.z);
+  };
+  return { cam, actualizar, bloom: { s: 0.5, r: 0.5, u: 0.6 } };
+};
+
+// ---------------------------------------------------------------- P10 · cada coche tiene su número: tres consolas paradas en los clics 4, 6 y 8 (rayos X)
+PLANOS[10].crear = ({ scene, rnd }) => {
+  scene.background = new THREE.Color(0x030812); rnd.entorno(scene, 0.5);
+  const filas = [4, 6, 8].map((n, k) => { const g = new THREE.Group(); g.position.set(0, (1 - k) * 0.15, 0); scene.add(g);
+    const pal = palanca(); g.add(pal.raiz); aRayos(pal.raiz, 0x8fdcff, 0.9, 1.8);
+    const M = mecanismo(); pal.raiz.add(M.fijo); pal.brazo.add(M.movil); return { n, pal, M }; });
+  const key = new THREE.DirectionalLight(0xdfefff, 2.2); key.position.set(1.5, 2.5, 1.2); scene.add(key); scene.add(new THREE.HemisphereLight(0x9fc4ff, 0x101820, 0.5));
+  const cam = camara(30);
+  const actualizar = (tau) => {
+    for (const { n, pal, M } of filas) { const t1 = 0.3 + n * 0.22, a = mix(PAL.reposo, anguloClic(n) + 0.003, sm(0.2, t1, tau)); pal.fijaAngulo(a); const { n: nn } = M.fija(a, 0);
+      M.dientes.forEach((d, k) => { d.material.emissiveIntensity = k < Math.min(nn, n) ? 1.6 : 0; }); }
+    const c = sm(0, PLANOS[10].total, tau); cam.position.set(mix(0.9, 0.8, c), mix(0.6, 0.58, c), mix(0.26, 0.22, c)); cam.lookAt(0, 0.55, 0.13);
+  };
+  return { cam, actualizar, bloom: { s: 0.55, r: 0.5, u: 0.55 } };
 };
 
 // ---------------------------------------------------------------- 90 · revisión del coche (no es un clip): órbita en un estudio neutro
