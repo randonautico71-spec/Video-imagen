@@ -3,23 +3,23 @@
 // total del clip = m0 + dur + 1,5 s de margen final.
 import { THREE, MAT, TEX, caja, sombras, polvo, mix, sm, cl, rng, aRayos, conmutable } from './base.js';
 import { PAL, palanca, habitaculo, mano, antebrazo, anguloClic, mecanismo, MEC } from './interior.js';
-import { COCHE, carroceria, bajos, cable, frenoTrasero } from './coche.js';
+import { COCHE, carroceria, bajos, cable, frenoTrasero, lateral } from './coche.js';
 import { taller, cuesta } from './lugares.js';
 
 export const PLANOS = {
-  1: { dur: 1.9, m0: 0.5, nombre: 'mano_sube_palanca', claves: { inicio: 0 } },
-  2: { dur: 2.4, m0: 0.5, nombre: 'boton_y_manual', claves: {} },
-  3: { dur: 3.3, m0: 0.5, nombre: 'rayosx_sube_sin_boton', claves: {} },
-  4: { dur: 3.4, m0: 0.5, nombre: 'rayosx_baja_con_boton', claves: {} },
-  5: { dur: 2.8, m0: 0.5, nombre: 'dentro_consola_dientes', claves: {} },
-  6: { dur: 3.9, m0: 0.0, nombre: 'cable_hasta_freno', claves: {} },
-  7: { dur: 3.0, m0: 0.5, nombre: 'linea_fantasma', claves: {} },
-  8: { dur: 2.8, m0: 0.0, nombre: 'rayosx_cable_estirado', claves: {} },
-  9: { dur: 3.2, m0: 0.0, nombre: 'rayosx_pastilla_holgura', claves: {} },
-  10: { dur: 3.6, m0: 0.0, nombre: 'tres_consolas', claves: {} },
-  11: { dur: 3.7, m0: 0.5, nombre: 'taller_elevador', claves: { elevador_arranca: 0.5 } },
-  12: { dur: 4.3, m0: 0.5, nombre: 'cuesta_clic_de_mas', claves: {} },
-  13: { dur: 4.0, m0: 0.5, nombre: 'cuesta_exterior_negro', claves: {} },
+  1: { dur: 1.9, m0: 0.5, nombre: 'mano_sube_palanca', claves: { inicio: 0, palanca_sube: 0.3 } },
+  2: { dur: 2.4, m0: 0.5, nombre: 'boton_y_manual', claves: { pulsa_1: 0.6, pulsa_2: 1.1, corte_manual: 1.75, manual_abierto: 2.35, pictograma_luz: 2.5 } },
+  3: { dur: 3.3, m0: 0.5, nombre: 'rayosx_sube_sin_boton', claves: { sube_pulgar_levantado: 0.5, diente_1: 1.39, diente_2: 1.83, diente_3: 2.24, diente_4: 2.69, diente_5: 3.4 } },
+  4: { dur: 3.4, m0: 0.5, nombre: 'rayosx_baja_con_boton', claves: { boton_hundido: 0.9, trinquete_aparta: 0.9, baja_libre: 1.1, en_reposo: 2.9 } },
+  5: { dur: 2.8, m0: 0.5, nombre: 'dentro_consola_dientes', claves: { clic_1: 1.33, clic_2: 1.75, clic_3: 2.13, clic_4: 2.54, clic_5: 3.21 } },
+  6: { dur: 3.9, m0: 0.0, nombre: 'cable_hasta_freno', claves: { sigue_cable: 0.0, pinza_en_cuadro: 2.6, pastillas_al_disco: 3.22 } },
+  7: { dur: 3.0, m0: 0.5, nombre: 'linea_fantasma', claves: { sube: 0.5, pasa_linea_fantasma: 2.11, tope_clic_7: 3.0 } },
+  8: { dur: 2.8, m0: 0.0, nombre: 'rayosx_cable_estirado', claves: { ambar: 0.2, estira: 0.4, arco_extra_fin: 2.6 } },
+  9: { dur: 3.2, m0: 0.0, nombre: 'rayosx_pastilla_holgura', claves: { pastilla_se_acerca: 0.4, contacto: 3.0 } },
+  10: { dur: 3.6, m0: 0.0, nombre: 'tres_consolas', claves: { para_clic_4: 1.18, para_clic_6: 1.62, para_clic_8: 2.06 } },
+  11: { dur: 3.7, m0: 0.5, nombre: 'taller_elevador', claves: { elevador_arranca: 0.5, corte_freno_gastado: 2.6 } },
+  12: { dur: 4.3, m0: 0.5, nombre: 'cuesta_clic_de_mas', claves: { exterior_cuesta: 0.0, interior: 0.8, sube: 0.9, clic_5: 2.89, sexto_diente_ambar: 3.47 } },
+  13: { dur: 4.0, m0: 0.5, nombre: 'cuesta_exterior_negro', claves: { mano_sale: 0.45, puerta_cerrada: 1.45, grua: 1.4, corte_a_negro: 4.5 } },
 };
 for (const k in PLANOS) PLANOS[k].total = +(PLANOS[k].m0 + PLANOS[k].dur + 1.5).toFixed(2);
 
@@ -199,9 +199,31 @@ PLANOS[13].crear = ({ scene, rnd }) => {
   scene.background = new THREE.Color(0x05070d); rnd.entorno(scene, 0.06);
   const Q = cuesta(scene, 0.09); scene.add(Q.grupo);
   const coche = carroceria({ color: 0x8b929b, faros: 0, pilotos: 0.25 }); coche.grupo.position.set(2.45, 0, 0.6); Q.inclinado.add(coche.grupo);
+  // puerta del conductor (lado -x), bisagra en la junta delantera z = -1,0; solo existe mientras está abierta (cerrada coincide con la carrocería)
+  const xs = lateral(-0.3, 0.62, -1).x, pint = MAT.pintura(0x8b929b), dg = new THREE.Group(); dg.position.set(xs - 0.004, 0, -1.0); coche.grupo.add(dg);
+  const panel = caja(0.05, 0.64, 1.42, 0.02, pint); panel.position.set(0.02, 0.62, 0.71); dg.add(panel);
+  const forro = caja(0.02, 0.6, 1.36, 0.01, MAT.cuero(0x1a1a1a, 2)); forro.position.set(0.055, 0.64, 0.71); dg.add(forro);
+  const marco = new THREE.Group(); dg.add(marco); const negro = MAT.brillante(0x050506);
+  for (const [w, h, z, y] of [[0.03, 0.035, 0.66, 1.31], [0.03, 0.38, 0.03, 1.12], [0.03, 0.38, 1.38, 1.12]]) { const b = caja(w, h, z === 0.66 ? 1.34 : 0.035, 0.01, negro); b.position.set(0.03, y, z); marco.add(b); }
+  const vidrio = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.36, 1.3), new THREE.MeshPhysicalMaterial({ color: 0x111418, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.55 })); vidrio.position.set(0.03, 1.12, 0.7); dg.add(vidrio);
+  sombras(dg);
+  const hueco = new THREE.Mesh(new THREE.BoxGeometry(0.004, 1.0, 1.4), new THREE.MeshBasicMaterial({ color: 0x07080a })); hueco.position.set(xs - 0.012, 0.8, -0.29); coche.grupo.add(hueco);
+  // brazo (manga gris) y mano que salen del hueco, tiran del borde de la puerta y se retiran justo antes del golpe
+  const manga = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 1, 6, 12), MAT.plastico(0x6d7177, 0.9)); manga.castShadow = true; coche.grupo.add(manga);
+  const manoS = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.06, 6, 12), MAT.piel()); manoS.castShadow = true; coche.grupo.add(manoS);
+  const hombro = new THREE.Vector3(xs + 0.32, 0.92, -0.25), y0 = new THREE.Vector3(0, 1, 0);
   const cam = camara(38);
   const actualizar = (tau) => {
-    const c = sm(0.3, PLANOS[13].total - 0.6, tau);
+    const cierra = sm(0.85, 1.45, tau), ang = 0.62 * (1 - cierra * cierra);   // se acelera hasta el golpe
+    dg.rotation.y = -ang; const abierta = ang > 0.004; dg.visible = hueco.visible = abierta;
+    dg.updateMatrixWorld(true); coche.grupo.updateMatrixWorld(true);
+    const asa = new THREE.Vector3(0.09, 0.82, 0.92); dg.localToWorld(asa); coche.grupo.worldToLocal(asa);
+    const sale = sm(0.45, 0.8, tau) * (1 - sm(1.22, 1.4, tau)), dentro = hombro.clone().add(new THREE.Vector3(0.05, -0.05, 0.1));
+    const pm = dentro.clone().lerp(asa, sale); manoS.position.copy(pm); manoS.visible = manga.visible = sale > 0.02;
+    const mc = hombro.clone().lerp(pm, 0.5), d = pm.clone().sub(hombro), L = Math.max(0.05, d.length() - 0.05);
+    manga.position.copy(hombro.clone().addScaledVector(d.clone().normalize(), L / 2)); manga.scale.set(1, L / 1.09, 1); manga.quaternion.setFromUnitVectors(y0, d.clone().normalize());
+    manoS.quaternion.setFromUnitVectors(y0, d.clone().normalize());
+    const c = sm(1.4, PLANOS[13].total - 0.6, tau);
     cam.position.set(mix(-2.6, -2.9, c), mix(1.3, 4.2, c), mix(6.8, 7.4, c)); cam.lookAt(mix(2.0, 2.3, c), mix(0.9, 0.6, c), mix(0.2, -0.6, c));
   };
   return { cam, actualizar };
@@ -314,7 +336,7 @@ PLANOS[7].crear = ({ scene, rnd }) => {
 
 // ---------------------------------------------------------------- P8 · rayos X del cable: se estira, holgura ámbar en la curva; la palanca recorre más arco
 PLANOS[8].crear = ({ scene, rnd }) => {
-  const C = corteBajos(scene, rnd, { fondo: 0x030812, colFantasma: 0x4f9fe0, iFantasma: 0.7 });
+  const C = corteBajos(scene, rnd, { fondo: 0x030812, colFantasma: 0x2f6fa8, iFantasma: 0.18 });
   const pal = palanca(); pal.raiz.position.add(COCHE.habitaculo); pal.fuelle.visible = false; scene.add(pal.raiz); aRayos(pal.raiz, 0x8fdcff, 1.0, 1.8);
   const cam = camara(34);
   const actualizar = (tau) => {

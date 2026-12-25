@@ -142,7 +142,7 @@ export function mano(op = {}) {
     // pulgar: metacarpiano + 2 falanges por encima, hacia el botón ('boton'), levantado ('arriba') o apoyado de lado ('lado')
     const cmc = enCirc(Math.PI * 0.80, R + 0.03, 0.135), mcp = enCirc(Math.PI * 0.62, R + 0.014, 0.168);
     let ip, tip;
-    if (pulgar === 'boton') { ip = enCirc(Math.PI * 0.53, R + 0.0095, 0.204); tip = new THREE.Vector3(0.0, 0.0115, PAL.z1 + 0.0105 - 0.003 * pulsa); }
+    if (pulgar === 'boton') { ip = enCirc(Math.PI * 0.53, R + 0.0095, 0.204); tip = new THREE.Vector3(0.0, 0.0045, PAL.z1 + 0.0095 - 0.003 * pulsa); }
     else if (pulgar === 'arriba') { ip = enCirc(Math.PI * 0.6, R + 0.03, 0.2); tip = enCirc(Math.PI * 0.62, R + 0.05, 0.225); }
     else { ip = enCirc(Math.PI * 0.62, R + 0.0095, 0.198); tip = enCirc(Math.PI * 0.6, R + 0.009, 0.224); }
     partes.add(hueso(cmc, mcp, 0.0125, 0.0105, piel, 14), hueso(mcp, ip, 0.0105, 0.0095, piel, 14), hueso(ip, tip, 0.0095, 0.0085, piel, 14));
