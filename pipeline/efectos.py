@@ -24,6 +24,7 @@ Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo
   pop (burbuja de papel que estalla, ~0,15 s), burbuja (glups bajo el agua; "grave": true = burbujas grandes y lentas), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto),
   chirrido (chirrido de chapa corto, ~0,7 s: puerta que se arruga y roza tras un golpe; ponerlo 0,05 s despues del golpe).
   ventilador (soplador del climatizador del coche por las rejillas, ~4 s; modo arranca | continuo | para; suave, -18 dB bajo la voz).
+burbujas (respiracion por regulador de buceo, ciclos de ~4 s), plancha (siseo y chisporroteo de aceite caliente), grifo (chorro en un lavabo, con apertura y cierre).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
 from pathlib import Path
@@ -366,13 +367,70 @@ def ventilador(rng, dur=4.0, modo='arranca', **_):
     return _norm(np.stack(out, 1)) * _env(n, 0.03, 0.35)[:, None]
 
 
+def burbujas(rng, dur=8.0, **_):
+    """Respiracion por regulador de buceo en ciclos de ~4 s: inspiracion (soplo con un silbido suave) y espiracion
+    (racimo de burbujas graves que suben, con borboteo de fondo)."""
+    t = _t(dur); n = len(t); x = np.zeros(n)
+    for c in range(int(dur / 4.0) + 1):
+        base = c * 4.0 + 0.1
+        d = 1.35; ti = _t(d); env = np.clip(ti / 0.25, 0, 1) * np.clip((d - ti) / 0.3, 0, 1)
+        soplo = _bp(_ruido(rng, d), 900, 3800) * 0.22 + _bp(_ruido(rng, d), 1650, 1850) * 0.35
+        soplo += 0.025 * np.sin(_fase(1750 + 90 * np.sin(2 * np.pi * 3.1 * ti)))
+        i = int(base * SR)
+        if i < n: x[i:i + len(ti)] += (soplo * env)[:n - i]
+        d = 1.9; te = _t(d); env = np.clip(te / 0.12, 0, 1) * np.clip((d - te) / 0.7, 0, 1)
+        borboteo = _lp(_ruido(rng, d), 420) * (0.55 + 0.45 * _lp(rng.standard_normal(len(te)), 14) * 8) * 0.9 * env
+        i = int((base + 1.75) * SR)
+        if i < n: x[i:i + len(te)] += borboteo[:n - i]
+        for _k in range(70):                                        # burbujas sueltas: tono que sube y se apaga
+            t0 = base + 1.75 + rng.random() ** 1.3 * 1.7; db = 0.03 + rng.random() * 0.07; tb = _t(db)
+            f = (130 + rng.random() ** 2 * 520) * (1 + 0.9 * tb / db)
+            b = np.sin(_fase(f)) * np.sin(np.pi * tb / db) ** 1.5 * (0.12 + rng.random() * 0.33)
+            i = int(t0 * SR)
+            if i < n: x[i:i + len(b)] += b[:n - i]
+    return _norm(x) * _env(n, 0.02, 0.3)
+
+
+def plancha(rng, dur=3.0, **_):
+    """Filete en una plancha con aceite muy caliente: siseo fuerte al ponerlo y chisporroteo sostenido."""
+    t = _t(dur); n = len(t)
+    cuerpo = _bp(_ruido(rng, dur), 2200, 9500) * (0.55 + 0.45 * np.clip(_lp(rng.standard_normal(n), 25) * 6, -1, 1)) * 0.5
+    golpe_ini = _hp(_ruido(rng, dur), 1800) * np.exp(-t / 0.22) * 1.3
+    chispas = np.zeros(n)
+    for _k in range(int(dur * 55)):
+        d = 0.002 + rng.random() * 0.006; tc = _t(d); i = int(rng.random() * (n - len(tc) - 1))
+        chispas[i:i + len(tc)] += rng.standard_normal(len(tc)) * np.exp(-tc / (d * 0.3)) * rng.random() ** 2 * 3.5
+    x = cuerpo + golpe_ini + _bp(chispas, 1200, 10000) + _lp(_ruido(rng, dur), 700) * 0.08
+    return _norm(x) * _env(n, 0.01, dur * 0.3)
+
+
+def grifo(rng, dur=3.0, **_):
+    """Chorro de agua de grifo sobre un lavabo: se abre, corre (con gotas y resonancia de la pila) y se cierra."""
+    t = _t(dur); n = len(t)
+    abre = np.clip(t / 0.35, 0, 1) ** 1.5; cierra = np.clip((dur - t) / 0.45, 0, 1) ** 1.5; caudal = abre * cierra
+    r = _ruido(rng, dur)
+    chorro = _bp(r, 700, 6500) * 0.45 + _bp(r, 2500, 9000) * 0.15 * caudal + _bp(_ruido(rng, dur), 320, 900) * 0.35
+    chorro *= 1 + 0.18 * np.clip(_lp(rng.standard_normal(n), 11) * 9, -1, 1)
+    gotas = np.zeros(n)
+    for _k in range(int(dur * 70)):
+        d = 0.008 + rng.random() * 0.02; tg = _t(d); i = int(rng.random() * (n - len(tg) - 1))
+        f = (600 + rng.random() * 1900) * (1 + 0.6 * tg / d)
+        gotas[i:i + len(tg)] += np.sin(_fase(f)) * np.exp(-tg / (d * 0.35)) * rng.random() * 0.22 * caudal[i]
+    x = chorro * caudal + gotas
+    for t0 in (dur - 0.16, dur - 0.05):                              # dos gotas al cerrar
+        d = 0.04; tg = _t(d); i = max(0, int(t0 * SR)); g = np.sin(_fase(900 * (1 + tg / d))) * np.exp(-tg / 0.012) * 0.5
+        x[i:i + len(g)] += g[:n - i]
+    return _norm(x) * _env(n, 0.005, 0.03)
+
+
 TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por defecto)
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
     'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
     'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14),
-    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18)}
+    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18),
+    'burbujas': (burbujas, 8.0, -16), 'plancha': (plancha, 3.0, -12), 'grifo': (grifo, 3.0, -13)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
