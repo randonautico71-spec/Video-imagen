@@ -22,7 +22,7 @@ Se declaran en meta.json y se colocan por palabra (tiempos de voz-importar) o po
 
 Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo choque | seco), mar, viento, lluvia, sirena, latido, tono_llamada, click, zumbido,
   pop (burbuja de papel que estalla, ~0,15 s), burbuja (glups bajo el agua; "grave": true = burbujas grandes y lentas), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto),
-  chirrido (chirrido de chapa corto, ~0,7 s: puerta que se arruga y roza tras un golpe; ponerlo 0,05 s despues del golpe).
+  chirrido (chirrido de chapa corto, ~0,7 s: puerta que se arruga y roza tras un golpe; ponerlo 0,05 s despues del golpe), reloj (tic-tac que se acelera; "desde"/"hasta" = tics por segundo, 2 -> 12 por defecto).
   ventilador (soplador del climatizador del coche por las rejillas, ~4 s; modo arranca | continuo | para; suave, -18 dB bajo la voz).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
@@ -366,13 +366,26 @@ def ventilador(rng, dur=4.0, modo='arranca', **_):
     return _norm(np.stack(out, 1)) * _env(n, 0.03, 0.35)[:, None]
 
 
+def reloj(rng, dur=2.2, desde=2.0, hasta=12.0, **_):
+    """Reloj de pared que se acelera: tic-tac mecanico de `desde` a `hasta` tics/s, con su golpe metalico seco en cada paso."""
+    x = np.zeros(_n(dur) + _n(0.12)); k = (hasta - desde) / dur; t0 = 0.0; i = 0
+    while t0 < dur:                                                # ritmo lineal: fase = desde*t + k*t^2/2 = i
+        tac = i % 2; d = 0.09; t = _t(d); f = 0.80 if tac else 1.0
+        golpe_ = _bp(_ruido(rng, d), 1800 * f, 7000 * f) * np.exp(-t / 0.0022)                  # el escape contra la rueda
+        metal = sum(a * np.sin(2 * np.pi * h * f * t + rng.uniform(0, 6.28)) * np.exp(-t / c) for h, a, c in ((2650, .50, .010), (4130, .32, .007), (6280, .18, .004)))
+        caja = 0.45 * np.sin(2 * np.pi * 310 * f * t) * np.exp(-t / 0.014)                       # la caja de plastico
+        x[int(t0 * SR):int(t0 * SR) + len(t)] += ((golpe_ + metal + caja) * np.minimum(1, t / 0.0004) * (0.85 if tac else 1.0) * (0.75 + 0.25 * t0 / dur))[:len(x) - int(t0 * SR)]
+        i += 1; t0 = (-desde + np.sqrt(desde ** 2 + 2 * k * i)) / k if k else i / desde
+    return _norm(x)
+
+
 TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por defecto)
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
     'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
     'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14),
-    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18)}
+    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18), 'reloj': (reloj, 2.2, -14)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
