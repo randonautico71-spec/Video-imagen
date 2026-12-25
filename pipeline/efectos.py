@@ -366,13 +366,38 @@ def ventilador(rng, dur=4.0, modo='arranca', **_):
     return _norm(np.stack(out, 1)) * _env(n, 0.03, 0.35)[:, None]
 
 
+def _diente(rng, tono=1.0, fuerza=1.0):
+    """Un clic de la carraca del freno de mano: chasquido metálico del trinquete al caer en el diente + golpe sordo de la palanca."""
+    d = 0.09; t = _t(d)
+    chas = _bp(_ruido(rng, d), 2200 * tono, 7500 * tono) * np.exp(-t / 0.0025)
+    metal = sum(a * np.sin(2 * np.pi * f * tono * (1 + 0.01 * rng.standard_normal()) * t) * np.exp(-t / tau) for f, a, tau in ((3150, 0.5, 0.010), (4720, 0.32, 0.007), (6900, 0.18, 0.004)))
+    cuerpo = 0.35 * np.sin(2 * np.pi * 190 * tono * t) * np.exp(-t / 0.018)
+    return (chas + metal + cuerpo) * fuerza
+
+
+def carraca(rng, dur=1.4, clics=5, **_):
+    """Carraca del freno de mano al subir la palanca: «clics» dientes repartidos en «dur» s con una ligera aceleración.
+    Con 6 o más clics, el último es algo más grave y llega más separado (el clic de más)."""
+    clics = max(1, int(clics)); extra = clics >= 6
+    pesos = [1 - 0.07 * i for i in range(clics - 1)]
+    if extra and pesos: pesos[-1] *= 1.7
+    util = max(0.1, dur - 0.12); paso = util / max(1e-6, sum(pesos)) if pesos else 0
+    x = np.zeros(_n(dur + 0.1)); t0 = 0.0
+    for i in range(clics):
+        ultimo_extra = extra and i == clics - 1
+        c = _diente(rng, tono=0.78 if ultimo_extra else 1.0 + 0.03 * rng.standard_normal(), fuerza=(1.1 if ultimo_extra else 0.85 + 0.1 * rng.random()))
+        j = int(t0 * SR); x[j:j + len(c)] += c[:len(x) - j]
+        if i < clics - 1: t0 += paso * pesos[i]
+    return _norm(x, 0.9)
+
+
 TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por defecto)
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
     'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
     'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14),
-    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18)}
+    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18), 'carraca': (carraca, 1.4, -10)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
@@ -449,10 +474,10 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--demo', metavar='SALIDA.wav', help='escribe todos los efectos seguidos para oirlos')
     ap.add_argument('--tipo', help='escribe un solo efecto'); ap.add_argument('--dur', type=float); ap.add_argument('--modo')
-    ap.add_argument('--grave', action='store_true', help='variante grave (burbuja)')
+    ap.add_argument('--grave', action='store_true', help='variante grave (burbuja)'); ap.add_argument('--clics', type=int, help='número de clics (carraca)')
     ap.add_argument('salida', nargs='?')
     a = ap.parse_args()
     if a.demo: demo(a.demo)
     elif a.tipo and a.salida:
-        guardar(_norm(sintetizar(a.tipo, np.random.default_rng(1), a.dur, **({'modo': a.modo} if a.modo else {}), **({'grave': True} if a.grave else {})), 0.8), a.salida)
+        guardar(_norm(sintetizar(a.tipo, np.random.default_rng(1), a.dur, **({'modo': a.modo} if a.modo else {}), **({'grave': True} if a.grave else {}), **({'clics': a.clics} if a.clics else {})), 0.8), a.salida)
     else: ap.print_help()
