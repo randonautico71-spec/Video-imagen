@@ -44,11 +44,11 @@ export function frenoTrasero(op = {}) {
 // ---------------------------------------------------------------- bajos: túnel, escape, depósito, eje trasero, muelles, amortiguadores
 export function bajos() {
   const g = new THREE.Group(), y0 = COCHE.sueloBajos;
-  const tunel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 2.0, 24, 1, true, Math.PI / 2, Math.PI), MAT.plastico(0x15161a, 0.8)); tunel.rotation.x = Math.PI / 2; tunel.position.set(0, y0 + 0.02, -0.5); tunel.material.side = THREE.DoubleSide; g.add(tunel);
-  for (let i = -4; i <= 5; i++) { const n = caja(1.5, 0.012, 0.03, 0.005, MAT.plastico(0x1d1e22, 0.75)); n.position.set(0, y0 - 0.002, i * 0.3); g.add(n); }   // nervios del piso
-  const esc = tubo([new THREE.Vector3(0.05, 0.12, -1.9), new THREE.Vector3(0.05, 0.13, -0.6), new THREE.Vector3(0.1, 0.13, 0.4), new THREE.Vector3(0.35, 0.14, 1.2), new THREE.Vector3(0.45, 0.16, 2.0)], 0.024, MAT.metal(0x6d6862, 0.55), 160, 14); g.add(esc);
+  const tunel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 2.0, 24, 1, true, Math.PI / 2, Math.PI), MAT.plastico(0x15161a, 0.8)); tunel.rotation.x = Math.PI / 2; tunel.position.set(0, y0 + 0.02, -0.5); tunel.material.side = THREE.DoubleSide; tunel.name = 'suelo'; g.add(tunel);
+  for (let i = -4; i <= 5; i++) { const n = caja(1.5, 0.012, 0.03, 0.005, MAT.plastico(0x1d1e22, 0.75)); n.position.set(0, y0 - 0.002, i * 0.3); n.name = 'suelo'; g.add(n); }   // nervios del piso
+  const esc = tubo([new THREE.Vector3(0.22, 0.12, -1.9), new THREE.Vector3(0.24, 0.13, -0.6), new THREE.Vector3(0.28, 0.13, 0.4), new THREE.Vector3(0.42, 0.14, 1.2), new THREE.Vector3(0.48, 0.16, 2.0)], 0.024, MAT.metal(0x6d6862, 0.55), 160, 14); g.add(esc);
   const silen = caja(0.34, 0.16, 0.5, 0.06, MAT.metal(0x5d5852, 0.6)); silen.position.set(0.42, 0.17, 1.75); g.add(silen);
-  const dep = caja(0.9, 0.18, 0.5, 0.06, MAT.plastico(0x1a1b1e, 0.85)); dep.position.set(-0.25, 0.25 - 0.1 + 0.0, 0.75); g.add(dep);
+  const dep = caja(0.56, 0.18, 0.5, 0.06, MAT.plastico(0x1a1b1e, 0.85)); dep.position.set(-0.45, 0.25, 0.75); g.add(dep);
   const eje = hueso(new THREE.Vector3(-0.62, 0.3, COCHE.ejeT), new THREE.Vector3(0.62, 0.3, COCHE.ejeT), 0.04, 0.04, MAT.hierro(), 18); g.add(eje);   // eje torsional
   for (const s of [-1, 1]) { const brazoE = hueso(new THREE.Vector3(s * 0.6, 0.28, 0.85), new THREE.Vector3(s * 0.66, 0.3, COCHE.ejeT), 0.035, 0.04, MAT.hierro(), 16); g.add(brazoE);
     const m = []; for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 12; m.push(new THREE.Vector3(s * 0.55 + 0.06 * Math.cos(a), 0.33 + i / 120 * 0.26, COCHE.ejeT + 0.12 + 0.06 * Math.sin(a))); } g.add(tubo(m, 0.008, MAT.metal(0x2a2c30, 0.5), 480, 8));

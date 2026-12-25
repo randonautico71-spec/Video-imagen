@@ -45,10 +45,10 @@ export function cuesta(scene, pend = 0.09) {   // calle residencial inclinada: l
   const acera = caja(2.2, 0.15, 60, 0.02, new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 0.9 })); acera.position.set(4.6, 0.075, 0); inc.add(acera);
   const bord = caja(0.15, 0.16, 60, 0.02, new THREE.MeshStandardMaterial({ color: 0x9a968e, roughness: 0.8 })); bord.position.set(3.55, 0.08, 0); inc.add(bord);
   const lt = TEX.ladrillo().clone(), ln = TEX.ladrilloN().clone(); for (const t of [lt, ln]) { t.repeat.set(12, 1.5); t.needsUpdate = true; }
-  const pared = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 60), new THREE.MeshStandardMaterial({ map: lt, normalMap: ln, roughness: 0.9 })); pared.position.set(5.85, 1.6, 0); pared.receiveShadow = true; pared.castShadow = true; inc.add(pared);
+  lt.repeat.set(12, 3); ln.repeat.set(12, 3); const pared = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6.4, 60), new THREE.MeshStandardMaterial({ map: lt, normalMap: ln, roughness: 0.9 })); pared.position.set(5.85, 0.6, 0); pared.rotation.x = -ang; /* hiladas horizontales: el muro no se inclina con la calle */ pared.receiveShadow = true; pared.castShadow = true; inc.add(pared);
   // farolas naranjas (sodio) cada 18 m
   const farolas = [];
-  for (const z of [-20, -2, 16]) { const p = new THREE.Group(); p.position.set(4.0, 0.15, z);
+  for (const z of [-20, -2, 16]) { const p = new THREE.Group(); p.position.set(4.0, 0.15, z); p.rotation.x = -ang; /* mástil vertical */
     const mastil = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 5.2, 16), MAT.metal(0x3a3c40, 0.6)); mastil.position.y = 2.6; p.add(mastil);
     const brazo = hueso(new THREE.Vector3(0, 5.1, 0), new THREE.Vector3(-1.0, 5.3, 0), 0.04, 0.035, MAT.metal(0x3a3c40, 0.6), 12); p.add(brazo);
     const lum = caja(0.45, 0.1, 0.22, 0.04, MAT.metal(0x2a2c30, 0.6)); lum.position.set(-1.05, 5.25, 0); p.add(lum);
@@ -56,9 +56,9 @@ export function cuesta(scene, pend = 0.09) {   // calle residencial inclinada: l
     const L = new THREE.SpotLight(0xff9a3c, 120, 22, 1.05, 0.65, 1.6); L.position.set(-1.05, 5.15, 0); L.target.position.set(-1.6, 0, 0); p.add(L, L.target);
     L.castShadow = true; L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -0.0004; L.shadow.radius = 5; farolas.push(L); inc.add(p); }
   // casas de enfrente (siluetas con ventanas cálidas)
-  for (let i = 0; i < 5; i++) { const c = caja(6, 6 + (i % 2) * 2, 5, 0.05, new THREE.MeshStandardMaterial({ color: 0x1b1c22, roughness: 0.95 })); c.position.set(-8, 3, -24 + i * 12); inc.add(c);
+  for (let i = 0; i < 5; i++) { const c = caja(6, 6 + (i % 2) * 2, 5, 0.05, new THREE.MeshStandardMaterial({ color: 0x1b1c22, roughness: 0.95 })); c.position.set(-8, 3, -24 + i * 12); c.rotation.x = -ang; inc.add(c);
     for (let k = 0; k < 4; k++) { const v = caja(0.05, 0.9, 0.7, 0.01, MAT.emisivo(k % 3 ? 0xffb867 : 0x2a2a30, k % 3 ? 1.4 : 0.1)); v.position.set(-4.98, 2 + (k % 2) * 2.5, -26 + i * 12 + (k > 1 ? 2.5 : 0)); inc.add(v); } }
-  scene.add(new THREE.HemisphereLight(0x2a3550, 0x0c0a08, 0.25));
+  scene.add(new THREE.HemisphereLight(0x2a3550, 0x0c0a08, 0.25)); const luna = new THREE.DirectionalLight(0x7f97c8, 0.35); luna.position.set(-6, 9, 4); scene.add(luna);
   sombras(g, true, true); calz.castShadow = false;
   return { grupo: g, inclinado: inc, farolas, ang };
 }

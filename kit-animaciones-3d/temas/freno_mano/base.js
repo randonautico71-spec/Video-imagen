@@ -42,7 +42,8 @@ function gris(n, f, srgb = false) {
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 // periódico: ruido sobre toro para que repita sin costura
-const per = (u, v, esc, s, o = 4) => { const a = u * Math.PI * 2, b = v * Math.PI * 2; return fbm(Math.cos(a) * esc / 6.283 + 10, Math.sin(a) * esc / 6.283 + Math.cos(b) * esc / 6.283 * 0.999 + 20 + Math.sin(b) * esc / 6.283, s, o); };
+// ruido periódico (la textura se repite sin costura): mezcla bilineal de cuatro copias desplazadas una vuelta
+const per = (u, v, esc, s, o = 4) => { const f = (x, y) => fbm(x * esc + 17.3, y * esc + 5.1, s, o); return f(u, v) * (1 - u) * (1 - v) + f(u - 1, v) * u * (1 - v) + f(u, v - 1) * (1 - u) * v + f(u - 1, v - 1) * u * v; };
 export const TEX = {
   cueroN: () => CACHE.cueroN ||= normalDesdeAltura(alturas(256, (u, v) => { const c = per(u, v, 48, 3, 3); return Math.pow(Math.abs(c - 0.5) * 2, 0.6) * 0.6 + per(u, v, 160, 7, 2) * 0.4; }), 256, 3.0),
   pielN: () => CACHE.pielN ||= normalDesdeAltura(alturas(256, (u, v) => per(u, v, 90, 11, 3) * 0.7 + per(u, v, 260, 12, 2) * 0.3), 256, 1.2),
@@ -79,6 +80,11 @@ export const MAT = {
     return new THREE.MeshPhysicalMaterial({ color: 0x6d7076, roughness: 0.95, normalMap: n, normalScale: new THREE.Vector2(0.6, 0.6), sheen: 0.8, sheenRoughness: 0.8, sheenColor: 0x9a9ea6 }); })(),
   pintura: (col) => MCACHE['pin' + col] ||= new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.32, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.06 }),
   cristal: () => MCACHE.cristal ||= new THREE.MeshPhysicalMaterial({ color: 0x0b0f14, roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.85 }),
+  // rayos X: solo el borde (fresnel) brilla, aditivo y sin escribir profundidad: la carcasa se ve como un fantasma
+  rayos: (col = 0x7fd8ff, i = 1, p = 2.2) => MCACHE['rx' + col + i + p] ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide,
+    uniforms: { c: { value: new THREE.Color(col) }, i: { value: i }, p: { value: p } }, depthFunc: THREE.LessEqualDepth,
+    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform vec3 c; uniform float i; uniform float p; varying vec3 vN; varying vec3 vV; void main(){ float e = 1.0 - abs(dot(normalize(vN), normalize(vV))); float f = smoothstep(0.45, 1.0, e) * pow(e, p * 0.5); gl_FragColor = vec4(c * (0.01 + f) * i, 1.0); }' }),
   emisivo: (col, i = 1) => MCACHE['em' + col + i] ||= new THREE.MeshStandardMaterial({ color: 0x000000, emissive: col, emissiveIntensity: i }),
 };
 
@@ -97,6 +103,13 @@ export function tubo(puntos, r, mat, seg = 120, rad = 10, cerrado = false) {
   const c = new THREE.CatmullRomCurve3(puntos, cerrado, 'centripetal'), m = new THREE.Mesh(new THREE.TubeGeometry(c, seg, r, rad, cerrado), mat);
   m.castShadow = true; m.receiveShadow = true; m.userData.curva = c; return m;
 }
+// pasa un objeto a rayos X (todas sus mallas con el material fantasma; sin sombras)
+// pre-paso de profundidad: solo se ve la superficie más cercana de cada fantasma (sin anillos internos de las piezas solapadas)
+const SOLO_PROF = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
+export function aRayos(o, col, i, p) { const ms = []; o.traverse(m => { if (m.isInstancedMesh) m.visible = false; else if (m.isMesh && !m.userData.prof) ms.push(m); });
+  for (const m of ms) { m.material = MAT.rayos(col, i, p); m.castShadow = m.receiveShadow = false; m.renderOrder = 3;
+    const d = new THREE.Mesh(m.geometry, SOLO_PROF); d.userData.prof = true; d.renderOrder = 1; m.add(d); }
+  return o; }
 export function sombras(o, cast = true, rec = true) { o.traverse(m => { if (m.isMesh) { m.castShadow = cast; m.receiveShadow = rec; } }); return o; }
 
 // polvo en suspensión iluminado (Points deterministas que derivan con t)
