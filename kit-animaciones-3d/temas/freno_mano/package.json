@@ -1,0 +1,6 @@
+{
+  "name": "freno-mano-three",
+  "private": true,
+  "description": "Freno de mano: escena three.js con render offline por CPU (Chromium headless + SwiftShader)",
+  "dependencies": { "three": "^0.188.0" }
+}

@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Página de render offline: preparar(n, ss) monta el plano n; frame(tau) lo pinta en ese instante y devuelve un PNG (dataURL).
+import { THREE, Render } from './base.js';
+import { PLANOS } from './planos.js';
+let estado = null;
+window.preparar = (n, ss = 1, W = 720, H = 1280) => {
+  const rnd = new Render(W, H, ss), scene = new THREE.Scene(), P = PLANOS[n];
+  if (!P || !P.crear) throw new Error('plano ' + n + ' sin escena');
+  const { cam, actualizar, bloom } = P.crear({ scene, rnd, W, H }); cam.aspect = W / H; cam.updateProjectionMatrix();
+  rnd.post(scene, cam, bloom === undefined ? { s: 0.32, r: 0.45, u: 0.88 } : bloom);
+  estado = { rnd, scene, cam, actualizar }; return { total: P.total, webgl2: rnd.r.capabilities.isWebGL2 };
+};
+window.frame = (tau) => { estado.actualizar(tau); return estado.rnd.pintar(); };
+window.PLANOS_INFO = Object.fromEntries(Object.entries(PLANOS).map(([k, v]) => [k, { dur: v.dur, m0: v.m0, total: v.total, nombre: v.nombre, claves: v.claves, listo: !!v.crear }]));
+window.listo = true;
+</script></body></html>
