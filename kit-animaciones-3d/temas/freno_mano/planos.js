@@ -66,7 +66,7 @@ PLANOS[1].crear = ({ scene, rnd }) => {
 // ---------------------------------------------------------------- P6 · travelling que sigue el cable por debajo del coche hasta la pinza trasera
 PLANOS[6].crear = ({ scene, rnd }) => {
   scene.background = new THREE.Color(0x05070b); rnd.entorno(scene, 0.18);
-  const coche = carroceria({ color: 0x2c3440, sinRueda: (z, s) => z > 0 && s > 0 }); scene.add(coche.grupo);
+  const coche = carroceria({ color: 0x8b929b, faros: 0, pilotos: 0.2, sinRueda: (z, s) => z > 0 && s > 0 }); scene.add(coche.grupo);
   scene.add(bajos());
   const fr = [], hasta = [];
   for (const s of [-1, 1]) { const f = frenoTrasero({ lado: s, holgura: 0.0015 }); f.grupo.position.set(s * (COCHE.via / 2 - 0.1), COCHE.rRueda, COCHE.ejeT); scene.add(f.grupo); f.grupo.updateWorldMatrix(true, true); fr.push(f); hasta.push(f.enganche()); }
@@ -96,12 +96,27 @@ PLANOS[6].crear = ({ scene, rnd }) => {
 PLANOS[11].crear = ({ scene, rnd }) => {
   scene.background = new THREE.Color(0x101216); rnd.entorno(scene, 0.35);
   const T = taller(scene); scene.add(T.grupo);
-  const coche = carroceria({ color: 0x2c3440 }); scene.add(coche.grupo);
+  const coche = carroceria({ color: 0x8b929b, faros: 0.6, pilotos: 0.4 }); scene.add(coche.grupo);
+  rnd.entornoEscena(scene, 0.9);   // reflejos del propio taller (neones) horneados una vez
   const p = polvo(300, [-3, 0.2, -3, 3, 3.8, 3], 31, 0.012, 0xe8f0ff, 0.25); scene.add(p);
   const cam = camara(50);
   const actualizar = (tau) => {
     const h = 1.25 * sm(PLANOS[11].m0, PLANOS[11].m0 + 3.6, tau); T.fijaAltura(h); coche.grupo.position.y = h; p.userData.t(tau);
-    const c = sm(0, PLANOS[11].total, tau); cam.position.set(mix(-3.6, -3.2, c), mix(1.1, 1.7, c), mix(-4.6, -4.2, c)); cam.lookAt(0, mix(0.9, 1.4, c), 0.2);
+    const c = sm(0, PLANOS[11].total, tau); cam.position.set(mix(-3.6, -3.3, c), mix(0.8, 1.25, c), mix(-6.4, -6.0, c)); cam.lookAt(0.0, mix(0.8, 1.6, c), -0.4);
   };
   return { cam, actualizar };
+};
+
+// ---------------------------------------------------------------- 90 · revisión del coche (no es un clip): órbita en un estudio neutro
+PLANOS[90] = { dur: 8, m0: 0, nombre: 'revision_coche', claves: {}, total: 8 };
+PLANOS[90].crear = ({ scene, rnd }) => {
+  scene.background = new THREE.Color(0x2a2d33);
+  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.5 })); suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true; scene.add(suelo);
+  for (const [x, z, i] of [[-3, -2, 9], [3, 2, 7], [0, 4, 5]]) { const L = new THREE.SpotLight(0xffffff, i * 6, 30, 0.8, 0.8, 1.5); L.position.set(x, 6, z); L.castShadow = true; L.shadow.mapSize.set(1024, 1024); L.shadow.radius = 6; scene.add(L); }
+  const caj = new THREE.Mesh(new THREE.BoxGeometry(30, 10, 30), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, side: THREE.BackSide, roughness: 1 })); caj.position.y = 4.99; scene.add(caj);
+  for (const x of [-4, 0, 4]) { const t = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 8), MAT.emisivo(0xffffff, 4)); t.position.set(x, 9.9, 0); scene.add(t); }
+  const coche = carroceria({ color: 0x8b929b, faros: 0.9, pilotos: 0.8 }); scene.add(coche.grupo); rnd.entornoEscena(scene, 1.0); caj.visible = true;
+  const cam = camara(26);
+  const actualizar = (tau) => { const a = tau / 8 * Math.PI * 2 - 2.4, r = 10.5; cam.position.set(Math.sin(a) * r, 1.4, Math.cos(a) * r); cam.lookAt(0, 0.72, 0); };
+  return { cam, actualizar, bloom: { s: 0.15, r: 0.3, u: 0.95 } };
 };

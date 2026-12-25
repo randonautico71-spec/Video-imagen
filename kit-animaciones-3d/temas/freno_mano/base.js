@@ -124,6 +124,7 @@ export class Render {
     this.g2.imageSmoothingEnabled = true; this.g2.imageSmoothingQuality = 'high';
   }
   entorno(scene, intensidad = 0.3) { const pm = new THREE.PMREMGenerator(this.r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = intensidad; pm.dispose(); }
+  entornoEscena(scene, intensidad = 1) { const pm = new THREE.PMREMGenerator(this.r); scene.environment = pm.fromScene(scene, 0.02).texture; scene.environmentIntensity = intensidad; pm.dispose(); }
   post(scene, cam, bloom = { s: 0.35, r: 0.4, u: 0.85 }) {
     const c = this.comp = new EffectComposer(this.r); c.setPixelRatio(1); c.setSize(Math.round(this.W * this.ss), Math.round(this.H * this.ss));
     c.addPass(new RenderPass(scene, cam)); if (bloom) c.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(this.W * this.ss / 2, this.H * this.ss / 2), bloom.s, bloom.r, bloom.u)); c.addPass(new OutputPass());

@@ -8,7 +8,7 @@
    Calidad: Q.json { "1": {"ss": 1.5}, "8": {"ss": 1, "fps": 15} }  */
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
-const FPS = 30, W = +opt('w', 720), H = Math.round(W * 16 / 9), CAL = opt('calidad') ? JSON.parse(fs.readFileSync(opt('calidad'), 'utf8')) : {};
+const FPS = 30, W = +opt('w', 720), H = +opt('h', Math.round(W * 16 / 9)), CAL = opt('calidad') ? JSON.parse(fs.readFileSync(opt('calidad'), 'utf8')) : {};
 const cal = (n) => Object.assign({ ss: +opt('ss', 1), fps: FPS }, CAL[String(n)] || {});
 const ARGS_GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 async function pagina(b) {

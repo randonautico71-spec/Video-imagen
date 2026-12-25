@@ -1,52 +1,9 @@
-// FRENO DE MANO · turismo genérico (sin marcas ni matrículas legibles), bajos con el cable del freno de mano y freno trasero de disco.
-// Marco del coche: suelo en y = 0, morro hacia -z, x a la derecha. Batalla 2,65 m; ejes en z = -1.32 (delante) y z = +1.33 (detrás).
+// FRENO DE MANO · bajos con el cable del freno de mano y freno trasero de disco (la carrocería está en berlina.js).
+// Marco del coche: suelo en y = 0, morro hacia -z, x a la derecha.
 import { THREE, MAT, caja, hueso, tubo, sombras, mix } from './base.js';
 
-export const COCHE = { L: 4.35, A: 1.78, ejeD: -1.32, ejeT: 1.33, rRueda: 0.315, via: 1.52, sueloBajos: 0.17, habitaculo: new THREE.Vector3(-0.0, 0.27, -0.05) };
-// el habitáculo (interior.js) se monta en COCHE.habitaculo; el conductor va a la izquierda (x = -0.4)
-
-function extrusion(puntos, ancho, bisel, mat) {   // perfil lateral (z, y) extruido a lo ancho (x), centrado
-  const s = new THREE.Shape(); puntos.forEach(([z, y], i) => i ? s.lineTo(z, y) : s.moveTo(z, y));
-  const g = new THREE.ExtrudeGeometry(s, { depth: ancho - 2 * bisel, bevelEnabled: true, bevelThickness: bisel, bevelSize: bisel, bevelSegments: 5, curveSegments: 24 });
-  g.rotateY(-Math.PI / 2); g.translate((ancho - 2 * bisel) / 2, 0, 0); g.computeVertexNormals(); return new THREE.Mesh(g, mat);
-}
-const arco = (zc, r, n = 14) => { const p = []; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; p.push([zc + r * Math.cos(a), 0.3 + r * Math.sin(a)]); } return p; };
-
-export function rueda(op = {}) {   // neumático + llanta genérica de 5 radios; eje = x
-  const g = new THREE.Group(), R = COCHE.rRueda, prof = [];
-  for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + Math.PI * i / 24; prof.push(new THREE.Vector2(R - 0.1 + 0.1 * Math.cos(a) * 1.0 + 0.01, 0.1 * Math.sin(a))); }
-  const neu = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), MAT.goma()); neu.rotation.z = Math.PI / 2; g.add(neu);
-  if (!op.sinLlanta) { const ll = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.16, 40, 1, true), MAT.metal(0x9da0a6, 0.3)); ll.rotation.z = Math.PI / 2; g.add(ll);
-    const cara = new THREE.Mesh(new THREE.CircleGeometry(0.2, 40), MAT.metal(0x2b2d31, 0.5)); cara.rotation.y = Math.PI / 2; cara.position.x = 0.06; g.add(cara);
-    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, r = caja(0.025, 0.17, 0.045, 0.01, MAT.metal(0xaeb1b7, 0.25)); r.position.set(0.07, Math.cos(a) * 0.1, Math.sin(a) * 0.1); r.rotation.x = -a; g.add(r); }
-    const cubo = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.03, 24), MAT.metal(0x8d9096, 0.3)); cubo.rotation.z = Math.PI / 2; cubo.position.x = 0.075; g.add(cubo); }
-  return sombras(g);
-}
-
-export function carroceria(op = {}) {
-  const g = new THREE.Group(), pint = MAT.pintura(op.color ?? 0x2c3440), A = COCHE.A;
-  const perfil = [[-2.17, 0.36], ...arco(COCHE.ejeD, 0.37).map(([z, y]) => [z, y]).reverse().map(([z, y]) => [z, y]), [-0.95, 0.24], [0.95, 0.24], ...arco(COCHE.ejeT, 0.37).reverse(), [2.17, 0.4], [2.18, 0.62], [2.12, 0.92], [1.6, 1.0], [-0.55, 0.98], [-1.95, 0.82], [-2.2, 0.62]];
-  // ojo: arco() devuelve de z+r a z-r; para recorrer de delante a atrás se invierte
-  const p2 = [[-2.17, 0.36], ...arco(COCHE.ejeD, 0.37).reverse(), [0.95, 0.24], ...arco(COCHE.ejeT, 0.37).reverse(), [2.17, 0.4], [2.18, 0.62], [2.12, 0.92], [1.6, 1.0], [-0.55, 0.98], [-1.95, 0.82], [-2.2, 0.62]];
-  const cuerpo = extrusion(p2, A, 0.07, pint); g.add(cuerpo); void perfil;
-  // habitáculo de cristal (más estrecho) y techo
-  const vid = extrusion([[-0.62, 0.97], [0.0, 1.38], [1.15, 1.4], [1.85, 1.0]], A - 0.16, 0.05, MAT.cristal()); g.add(vid);
-  const techo = extrusion([[-0.05, 1.395], [1.1, 1.415], [1.12, 1.43], [-0.04, 1.41]], A - 0.2, 0.03, pint); g.add(techo);
-  for (const s of [-1, 1]) for (const [z0, y0, z1, y1] of [[-0.6, 0.98, 0.0, 1.38], [0.5, 0.98, 0.5, 1.39], [1.82, 1.0, 1.14, 1.4]]) { const pil = hueso(new THREE.Vector3(s * (A / 2 - 0.1), y0, z0), new THREE.Vector3(s * (A / 2 - 0.12), y1, z1), 0.035, 0.03, pint, 12); g.add(pil); }
-  // faros y pilotos genéricos (sin logotipo), paragolpes, espejos
-  for (const s of [-1, 1]) { const f = caja(0.34, 0.08, 0.06, 0.03, MAT.emisivo(0xfff2dd, op.faros ?? 0.0)); f.position.set(s * 0.6, 0.72, -2.17); g.add(f);
-    const pv = caja(0.36, 0.09, 0.05, 0.03, MAT.emisivo(0xff1a10, op.pilotos ?? 0.15)); pv.position.set(s * 0.6, 0.8, 2.17); g.add(pv);
-    const esp = caja(0.06, 0.1, 0.16, 0.03, pint); esp.position.set(s * (A / 2 + 0.04), 1.02, -0.55); g.add(esp); }
-  const pd = caja(A - 0.05, 0.18, 0.12, 0.06, MAT.plastico(0x151619, 0.6)); pd.position.set(0, 0.38, -2.15); g.add(pd);
-  const pt = pd.clone(); pt.position.z = 2.15; g.add(pt);
-  const placa = caja(0.52, 0.11, 0.01, 0.005, MAT.plastico(0xd8d8d0, 0.6)); placa.position.set(0, 0.5, 2.215); g.add(placa);   // matrícula lisa, sin caracteres
-  // ruedas
-  const ruedas = []; for (const [z, s] of [[COCHE.ejeD, -1], [COCHE.ejeD, 1], [COCHE.ejeT, -1], [COCHE.ejeT, 1]]) { if (op.sinRueda && op.sinRueda(z, s)) continue; const r = rueda(); r.position.set(s * (COCHE.via / 2), COCHE.rRueda, z); if (s < 0) r.rotation.y = Math.PI; g.add(r); ruedas.push(r); }
-  // bajos planos (oscuro) para que desde abajo no se vea el interior
-  const bajos = caja(A - 0.12, 0.04, 3.2, 0.02, MAT.plastico(0x101113, 0.85)); bajos.position.set(0, COCHE.sueloBajos + 0.02, 0.0); g.add(bajos);
-  sombras(g); g.traverse(o => { if (o.isMesh && o.material === MAT.cristal()) o.castShadow = false; });
-  return { grupo: g, ruedas };
-}
+import { COCHE } from './berlina.js';
+export { COCHE, rueda, carroceria, lateral } from './berlina.js';   // la carrocería es la berlina premium genérica
 
 // ---------------------------------------------------------------- freno trasero de disco con pinza de palanca (eje x; +x hacia fuera)
 export function frenoTrasero(op = {}) {
