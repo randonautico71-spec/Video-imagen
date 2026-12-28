@@ -24,6 +24,8 @@ Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo
   pop (burbuja de papel que estalla, ~0,15 s), burbuja (glups bajo el agua; "grave": true = burbujas grandes y lentas), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto),
   chirrido (chirrido de chapa corto, ~0,7 s: puerta que se arruga y roza tras un golpe; ponerlo 0,05 s despues del golpe).
   ventilador (soplador del climatizador del coche por las rejillas, ~4 s; modo arranca | continuo | para; suave, -18 dB bajo la voz).
+  estuario (agua quieta que lame la orilla con chapoteos suaves, insectos y chicharras lejanas, sin pajaros; de fondo, -22 dB).
+  salto_agua (irrupcion de un animal grande: golpe grave de agua a 0,2 s, chorro que sube y lluvia de gotas ~1 s; usar desfase -0.2).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
 from pathlib import Path
@@ -366,13 +368,58 @@ def ventilador(rng, dur=4.0, modo='arranca', **_):
     return _norm(np.stack(out, 1)) * _env(n, 0.03, 0.35)[:, None]
 
 
+
+def estuario(rng, dur=8.0, **_):
+    """Ambiente de estuario tropical al atardecer: agua que lame el barro (chapoteos suaves e irregulares), zumbido de
+    insectos en el contraluz (chirridos agudos que laten, estereo) y chicharras lejanas. Sin pajaros ni nada que suene a musica."""
+    t = _t(dur); n = len(t); out = []
+    for lado in range(2):
+        r = _ruido(rng, dur)
+        lam = np.zeros(n)                                             # chapoteos: golpes de agua sordos cada 0,6-2 s
+        tt = rng.uniform(0, 0.8)
+        while tt < dur:
+            i = int(tt * SR); m = min(n - i, int(rng.uniform(0.25, 0.6) * SR))
+            if m > 8: tau = np.arange(m) / SR; lam[i:i + m] += np.sin(np.pi * np.minimum(tau / 0.05, 1) / 2) * np.exp(-tau / 0.12) * rng.uniform(0.4, 1.0)
+            tt += rng.uniform(0.6, 2.0)
+        agua = _bp(r, 180, 1400) * (0.12 + lam)
+        ins = np.zeros(n)                                             # insectos: portadora 4-6 kHz modulada a 30-60 Hz, en rachas
+        for k in range(3):
+            f = rng.uniform(4200, 6200); am = 0.5 + 0.5 * np.sin(2 * np.pi * rng.uniform(28, 60) * t)
+            racha = np.clip(np.sin(2 * np.pi * rng.uniform(0.08, 0.2) * t + rng.uniform(0, 6)), 0, 1) ** 2
+            ins += np.sin(2 * np.pi * f * t + 3 * np.sin(2 * np.pi * 7 * t)) * am ** 3 * racha * 0.05
+        chi = _bp(r, 2800, 4200) * (0.5 + 0.5 * np.sin(2 * np.pi * rng.uniform(12, 18) * t)) ** 4 * 0.035   # chicharras lejanas: rumor pulsado
+        out.append(agua + _lp(ins, 7000) + chi)
+    return _norm(np.stack(out, 1)) * _env(n, 1.0, 1.5)[:, None]
+
+
+def salto_agua(rng, dur=1.5, **_):
+    """Un animal grande irrumpe fuera del agua: golpe grave de agua a 0,2 s (ponerlo con desfase -0,2 sobre la palabra),
+    chorro que sube (rocio de banda ancha que se abre) y lluvia de gotas que vuelve a caer durante ~1 s."""
+    t = _t(dur); n = len(t); out = []; T0 = 0.2
+    for lado in range(2):
+        r = _ruido(rng, dur); tau = np.maximum(t - T0, 0); on = t >= T0
+        sube = _lp(r, 700) * np.clip(t / T0, 0, 1) ** 2 * (t < T0 + 0.02) * 0.4
+        golpe = np.sin(2 * np.pi * (48 + 45 * np.exp(-tau / 0.04)) * tau) * np.exp(-tau / 0.16) * on
+        chorro = _bp(r, 500, 8000) * (np.exp(-tau / 0.22) * 1.1 + 0.25 * np.exp(-tau / 0.6)) * on
+        cae = np.zeros(n)
+        for k in range(int(220 * min(dur, 1.6))):
+            ti = T0 + 0.12 + rng.gamma(2.0, 0.22); i = int(ti * SR); m = min(n - i, int(rng.uniform(0.01, 0.045) * SR))
+            if m <= 8: continue
+            tau2 = np.arange(m) / SR; f = rng.uniform(800, 2800) * (1 + 1.5 * tau2 / 0.045)
+            cae[i:i + m] += np.sin(_fase(f)) * np.exp(-tau2 / 0.011) * rng.uniform(0.1, 0.45)
+        lluvia = _bp(r, 1500, 7000) * np.exp(-np.maximum(t - T0 - 0.15, 0) / 0.45) * (t >= T0 + 0.1) * 0.3
+        out.append(sube + golpe + chorro + _lp(cae, 6000) + lluvia)
+    return _norm(np.stack(out, 1)) * _env(n, 0.005, min(0.3, dur * 0.25))[:, None]
+
+
 TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por defecto)
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
     'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
     'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14),
-    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18)}
+    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18),
+    'estuario': (estuario, 8.0, -22), 'salto_agua': (salto_agua, 1.5, -6)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
