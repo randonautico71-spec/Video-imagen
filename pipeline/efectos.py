@@ -25,6 +25,7 @@ Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo
   chirrido (chirrido de chapa corto, ~0,7 s: puerta que se arruga y roza tras un golpe; ponerlo 0,05 s despues del golpe).
   ventilador (soplador del climatizador del coche por las rejillas, ~4 s; modo arranca | continuo | para; suave, -18 dB bajo la voz).
 burbujas (respiracion por regulador de buceo, ciclos de ~4 s), plancha (siseo y chisporroteo de aceite caliente), grifo (chorro en un lavabo, con apertura y cierre).
+flecha (silbido y golpe seco al clavarse; "modo": "lluvia" = zumbido denso de muchas flechas que crece y se corta), arco (crujido al tensar y chasquido de la cuerda).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
 from pathlib import Path
@@ -423,6 +424,51 @@ def grifo(rng, dur=3.0, **_):
     return _norm(x) * _env(n, 0.005, 0.03)
 
 
+def flecha(rng, dur=0.9, modo='una', **_):
+    """Flecha: silbido que corta el aire (0,5 s) y golpe seco al clavarse con vibracion de la madera.
+    modo 'lluvia': zumbido denso de muchas flechas que crece y se corta, sin golpes sueltos."""
+    t = _t(dur); n = len(t)
+    if modo == 'lluvia':
+        x = np.zeros(n)
+        for _k in range(int(dur * 130)):
+            d = 0.12 + rng.random() * 0.22; tg = _t(d); m = len(tg)
+            f = 700 + rng.random() * 2600
+            g = _bp(rng.standard_normal(m), f * 0.75, f * 1.3) * np.sin(np.pi * tg / d) ** 2
+            i = int(rng.random() ** 0.55 * max(1, n - m - 1)); g = g[:n - i]
+            x[i:i + len(g)] += g * (0.3 + rng.random())
+        x += _bp(_ruido(rng, dur), 180, 700) * 0.5
+        sube = (t / dur) ** 1.8
+        return _norm(x * sube) * _env(n, 0.02, 0.03)
+    vuelo = min(0.5, dur * 0.6); m = _n(vuelo); u = np.linspace(0, 1, m); r = rng.standard_normal(m)
+    silbido = np.zeros(m); paso = max(1, m // 24)
+    for i in range(0, m, paso):                                       # barrido de tono por tramos solapados
+        f = 3600 - 2200 * u[i]; a = max(0, i - paso); b = min(m, i + 2 * paso)
+        silbido[a:b] += _bp(r[a:b], f * 0.85, f * 1.18) * np.hanning(b - a)
+    silbido *= u ** 1.5 * np.clip((1 - u) / 0.04, 0, 1)
+    x = np.zeros(n); x[:m] += _norm(silbido, 0.45)
+    tg = _t(dur - vuelo); k = len(tg)
+    golpe_ = np.sin(_fase(150 - 70 * np.clip(tg / 0.08, 0, 1))) * np.exp(-tg / 0.035) + _lp(rng.standard_normal(k), 1400) * np.exp(-tg / 0.012) * 1.6
+    vib = np.sin(2 * np.pi * 215 * tg) * (0.55 + 0.45 * np.sin(2 * np.pi * 17 * tg)) * np.exp(-tg / 0.09) * 0.35
+    x[m:m + k] += (golpe_ + vib)[:n - m]
+    return _norm(x) * _env(n, 0.005, 0.02)
+
+
+def arco(rng, dur=0.8, **_):
+    """Arco: crujido de madera y cuerda al tensar (0,6 s) y chasquido de la cuerda al soltar."""
+    t = _t(dur); n = len(t); tensa = min(0.6, dur * 0.75); m = _n(tensa)
+    x = np.zeros(n); tc = 0.0
+    while tc < tensa - 0.02:                                          # crujidos cada vez mas juntos y agudos
+        u = tc / tensa; tg = _t(0.018); f = 260 + 500 * u + rng.random() * 160; i = int(tc * SR)
+        g = (np.sin(2 * np.pi * f * tg) + 0.6 * rng.standard_normal(len(tg))) * np.exp(-tg / 0.004) * (0.12 + 0.3 * u)
+        x[i:i + len(g)] += g[:n - i]; tc += 0.055 - 0.035 * u + rng.random() * 0.012
+    x[:m] += _bp(rng.standard_normal(m), 300, 900) * np.linspace(0, 0.07, m)
+    ts = _t(dur - tensa); k = len(ts)
+    cuerda = sum(np.sin(2 * np.pi * f * ts * (1 + 0.04 * np.exp(-ts / 0.02))) * a for f, a in ((118, 1.0), (236, 0.55), (355, 0.3), (590, 0.15))) * np.exp(-ts / 0.055)
+    cuerda += _hp(rng.standard_normal(k), 1800) * np.exp(-ts / 0.006) * 1.4
+    x[m:m + k] += cuerda[:n - m]
+    return _norm(x) * _env(n, 0.003, 0.02)
+
+
 TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por defecto)
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
@@ -430,7 +476,8 @@ TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por d
     'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
     'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14),
     'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18),
-    'burbujas': (burbujas, 8.0, -16), 'plancha': (plancha, 3.0, -12), 'grifo': (grifo, 3.0, -13)}
+    'burbujas': (burbujas, 8.0, -16), 'plancha': (plancha, 3.0, -12), 'grifo': (grifo, 3.0, -13),
+    'flecha': (flecha, 0.9, -8), 'arco': (arco, 0.8, -10)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
