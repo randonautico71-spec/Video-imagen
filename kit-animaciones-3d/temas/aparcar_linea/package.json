@@ -1,0 +1,6 @@
+{
+  "name": "aparcar-linea-three", "type": "module",
+  "private": true,
+  "description": "Aparcar en línea: escena three.js con render offline por CPU (Chromium headless + SwiftShader)",
+  "dependencies": { "three": "^0.188.0" }
+}
