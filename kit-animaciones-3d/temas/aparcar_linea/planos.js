@@ -294,5 +294,3 @@ def(17, { nombre: 'reserva_rueda', m0: 0, dur: 3, claves: [],
     E.fila.forEach(k => k.grupo.visible = false); const fin = MANI.estado(MANI.T);
     return { cam, actualizar(t) { E.vida(t + 48); const tm = MANI.T - 1.6 + Math.min(1.6, t * 0.8); ponTuyo(E, MANI.estado(tm), tm < MANI_T.endereza[1]);
       const w = ruedasF(fin)[3], u = cl(t / 4.5); camLibre(cam, [mix(6.3, 6.15, u), 0.28, w[1] + mix(1.9, 1.4, u)], [CALLE.xBord - 0.15, 0.22, w[1] - 0.2], 34); } }; } });
-
-  return { cam, actualizar(t) { E.vida(t); ponTuyo(E, { x: X0, z: 0, psi: 0, d: 0.3 }); E.fila.forEach((k, i) => E.filaEn(k, i, t, {})); cam.position.set(0.2, 1.7, -5.6); cam.lookAt(X0, 0.7, -2.2); if (t > 1.5) { cam.position.set(0.6, 1.2, -9.0); cam.lookAt(X0, 0.6, -3.3); } else if (t > 1.3) { cam.position.set(-4.9, 1.0, -1.25); cam.lookAt(X0, 0.75, -1.25); cam.fov = 52; cam.updateProjectionMatrix(); } else if (t > 1) { cam.position.set(-3.2, 1.5, 5.0); cam.lookAt(X0, 0.65, -1.3); } else { cam.position.set(-3.0, 1.5, -7.6); cam.lookAt(X0, 0.65, -1.3); } } }; } });
