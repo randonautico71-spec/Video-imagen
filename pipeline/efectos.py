@@ -24,6 +24,8 @@ Tipos: motor, claxon, frenazo, intermitente, seguros, puerta, pasos, golpe (modo
   pop (burbuja de papel que estalla, ~0,15 s), burbuja (glups bajo el agua; "grave": true = burbujas grandes y lentas), roce (yema sobre el cristal del movil al deslizar; "veces": [s, ...] = inicio de cada deslizamiento dentro del efecto),
   chirrido (chirrido de chapa corto, ~0,7 s: puerta que se arruga y roza tras un golpe; ponerlo 0,05 s despues del golpe).
   ventilador (soplador del climatizador del coche por las rejillas, ~4 s; modo arranca | continuo | para; suave, -18 dB bajo la voz).
+  bordillo (rueda que toca el bordillo: golpe sordo de goma contra piedra + raspado corto del neumatico, ~0,8 s).
+  sensor_parking (tono puro suave ~2,5 kHz: pitidos que se aceleran de 2 a 8 por segundo y acaban en tono continuo de 0,4 s; ~3 s).
 Prueba de oido de todos:  python3 pipeline/efectos.py --demo salida.wav"""
 import argparse, json, re, unicodedata
 from pathlib import Path
@@ -391,13 +393,45 @@ def carraca(rng, dur=1.4, clics=5, **_):
     return _norm(x, 0.9)
 
 
+def bordillo(rng, dur=0.8, **_):
+    """Rueda que toca el bordillo: golpe sordo de goma contra piedra (cuerpo grave que cae de tono, aplastamiento de la goma,
+    toque seco de la piedra), un «tunc» de la suspension y un raspado corto del neumatico contra el granito (~0,35 s)."""
+    t = _t(dur); n = len(t)
+    cuerpo = np.sin(_fase(62 + 55 * np.exp(-t / 0.03))) * np.exp(-t / 0.09)
+    goma = _lp(_ruido(rng, dur), 520, 3) * np.exp(-t / 0.035)
+    piedra = _bp(_ruido(rng, dur), 380, 1700) * np.exp(-t / 0.012) * 0.55
+    susp = np.sin(2 * np.pi * 38 * t) * np.exp(-np.maximum(t - 0.05, 0) / 0.12) * (t > 0.05) * 0.35
+    tr = np.clip((t - 0.06) / 0.36, 0, 1); ras_env = np.sin(np.pi * tr) ** 0.7 * (t > 0.06) * np.exp(-tr * 1.3)
+    grano = 1 + 0.9 * np.abs(_bp(_ruido(rng, dur), 25, 90)) / 0.3                  # aspereza irregular del granito
+    raspado = (_bp(_ruido(rng, dur), 650, 3800) * 0.7 + _bp(_ruido(rng, dur), 180, 650) * 0.5) * ras_env * grano * 0.32
+    x = cuerpo * 1.0 + goma * 0.9 + piedra + susp + raspado
+    return _norm(x * _env(n, 0.0015, 0.12), 0.9)
+
+
+def sensor_parking(rng, dur=3.0, final=0.4, f0=2500, **_):
+    """Sensor de aparcamiento: tono puro y suave (~2,5 kHz) en pitidos que se aceleran de 2 a 8 por segundo
+    y acaban en un tono continuo de «final» s."""
+    n = _n(dur); x = np.zeros(n); fin = max(0.0, dur - final); t0 = 0.0
+    def pitido(d):
+        tt = _t(d); a = min(0.006, d / 4)
+        env = np.minimum(1, np.minimum(tt / a, (d - tt) / a)).clip(0, 1)
+        return (np.sin(2 * np.pi * f0 * tt) + 0.04 * np.sin(4 * np.pi * f0 * tt)) * env
+    while True:
+        r = 2 + 6 * min(1, t0 / max(fin, 1e-6)) ** 1.15; paso = 1 / r; d = max(0.045, 0.42 * paso)
+        if t0 + d > fin - 0.04: break
+        x += _en(pitido(d), t0, n); t0 += paso
+    x += _en(pitido(min(final, dur - fin) if fin < dur else 0.05), fin, n)
+    return _norm(_lp(x, 6000), 0.8)
+
+
 TIPOS = {   # nombre: (funcion, duracion por defecto, dB respecto a la voz por defecto)
     'motor': (motor, 4.0, -12), 'claxon': (claxon, 1.5, -6), 'frenazo': (frenazo, 1.4, -9), 'intermitente': (intermitente, 3.0, -14),
     'seguros': (seguros, 0.35, -10), 'puerta': (puerta, 0.6, -9), 'pasos': (pasos, 3.0, -14), 'golpe': (golpe, 1.8, -6),
     'mar': (mar, 8.0, -18), 'viento': (viento, 6.0, -20), 'lluvia': (lluvia, 6.0, -20), 'sirena': (sirena, 4.0, -12),
     'latido': (latido, 4.0, -10), 'tono_llamada': (tono_llamada, 4.5, -14), 'click': (click, 0.05, -12), 'zumbido': (zumbido, 1.5, -12),
     'roce': (roce, 0.35, -16), 'pop': (pop, 0.15, -12), 'burbuja': (burbuja, 1.2, -14),
-    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18), 'carraca': (carraca, 1.4, -10)}
+    'chirrido': (chirrido, 0.7, -10), 'ventilador': (ventilador, 4.0, -18), 'carraca': (carraca, 1.4, -10),
+    'bordillo': (bordillo, 0.8, -8), 'sensor_parking': (sensor_parking, 3.0, -14)}
 
 
 def sintetizar(tipo, rng, dur=None, **op):
